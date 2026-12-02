@@ -1,5 +1,9 @@
 import { Prisma } from "@prisma/client";
-import { ConflictError, NotFoundError, ValidationError } from "@app/shared-errors";
+import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from "@app/shared-errors";
 import { prisma } from "../config/prisma";
 import {
   assertValidAmount,
@@ -13,7 +17,9 @@ import { materializeDue } from "./recurring_service";
 /** Share of the limit at which a create/update response starts warning. */
 const WARNING_THRESHOLD = 80;
 
-type BudgetWithCategory = Prisma.BudgetGetPayload<{ include: { category: true } }>;
+type BudgetWithCategory = Prisma.BudgetGetPayload<{
+  include: { category: true };
+}>;
 
 export function serializeBudget(budget: BudgetWithCategory) {
   return {
@@ -39,7 +45,9 @@ export async function createBudget(userId: string, body: BudgetBody) {
   const categoryId = body.categoryId ? String(body.categoryId) : null;
   if (categoryId) await assertCategoryAccessible(userId, categoryId);
 
-  const existing = await prisma.budget.findFirst({ where: { userId, categoryId } });
+  const existing = await prisma.budget.findFirst({
+    where: { userId, categoryId },
+  });
   if (existing) {
     throw new ConflictError(
       categoryId
@@ -58,17 +66,31 @@ export async function createBudget(userId: string, body: BudgetBody) {
   });
 }
 
-export async function updateBudget(userId: string, id: string, body: BudgetBody) {
+export async function updateBudget(
+  userId: string,
+  id: string,
+  body: BudgetBody,
+) {
   if (body.categoryId !== undefined) {
-    throw new ValidationError("categoryId cannot be changed; delete and recreate the budget.");
+    throw new ValidationError(
+      "categoryId cannot be changed; delete and recreate the budget.",
+    );
   }
   const data: Prisma.BudgetUpdateManyMutationInput = {};
-  if (body.amount !== undefined) data.amount = new Prisma.Decimal(assertValidAmount(body.amount));
-  if (body.currency !== undefined) data.currency = assertValidCurrency(body.currency);
+  if (body.amount !== undefined)
+    data.amount = new Prisma.Decimal(assertValidAmount(body.amount));
+  if (body.currency !== undefined)
+    data.currency = assertValidCurrency(body.currency);
 
-  const { count } = await prisma.budget.updateMany({ where: { id, userId }, data });
+  const { count } = await prisma.budget.updateMany({
+    where: { id, userId },
+    data,
+  });
   if (count === 0) throw new NotFoundError("Budget not found.");
-  return prisma.budget.findUniqueOrThrow({ where: { id }, include: { category: true } });
+  return prisma.budget.findUniqueOrThrow({
+    where: { id },
+    include: { category: true },
+  });
 }
 
 export async function deleteBudget(userId: string, id: string) {
@@ -78,7 +100,9 @@ export async function deleteBudget(userId: string, id: string) {
 
 function toStatus(budget: BudgetWithCategory, spent: Prisma.Decimal) {
   const limit = budget.amount;
-  const percentUsed = limit.isZero() ? 0 : Number(spent.div(limit).mul(100).toFixed(1));
+  const percentUsed = limit.isZero()
+    ? 0
+    : Number(spent.div(limit).mul(100).toFixed(1));
   return {
     budgetId: budget.id,
     categoryId: budget.categoryId,
@@ -119,7 +143,9 @@ export async function getBudgetStatus(userId: string, monthParam: unknown) {
     budgets: budgets.map((b) =>
       toStatus(
         b,
-        b.categoryId ? (spent.map.get(b.categoryId) ?? new Prisma.Decimal(0)) : spent.total,
+        b.categoryId
+          ? (spent.map.get(b.categoryId) ?? new Prisma.Decimal(0))
+          : spent.total,
       ),
     ),
   };
@@ -148,16 +174,20 @@ export async function getBudgetWarnings(
     .map((b) =>
       toStatus(
         b,
-        b.categoryId ? (spent.map.get(b.categoryId) ?? new Prisma.Decimal(0)) : spent.total,
+        b.categoryId
+          ? (spent.map.get(b.categoryId) ?? new Prisma.Decimal(0))
+          : spent.total,
       ),
     )
     .filter((s) => s.percentUsed >= WARNING_THRESHOLD)
-    .map(({ budgetId, category, limit, spent: used, percentUsed, exceeded }) => ({
-      budgetId,
-      category,
-      limit,
-      spent: used,
-      percentUsed,
-      exceeded,
-    }));
+    .map(
+      ({ budgetId, category, limit, spent: used, percentUsed, exceeded }) => ({
+        budgetId,
+        category,
+        limit,
+        spent: used,
+        percentUsed,
+        exceeded,
+      }),
+    );
 }

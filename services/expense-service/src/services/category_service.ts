@@ -1,18 +1,33 @@
-import { ConflictError, NotFoundError, ValidationError } from "@app/shared-errors";
+import {
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from "@app/shared-errors";
 import { prisma } from "../config/prisma";
 import { CategoryBody } from "../types";
 
 function validateCategoryBody(body: CategoryBody, partial: boolean) {
   const result: { name?: string; description?: string | null } = {};
   if (body.name !== undefined || !partial) {
-    if (typeof body.name !== "string" || !body.name.trim() || body.name.length > 100) {
-      throw new ValidationError("name is required and must be under 100 characters");
+    if (
+      typeof body.name !== "string" ||
+      !body.name.trim() ||
+      body.name.length > 100
+    ) {
+      throw new ValidationError(
+        "name is required and must be under 100 characters",
+      );
     }
     result.name = body.name.trim().toUpperCase();
   }
   if (body.description !== undefined) {
-    if (body.description !== null && (typeof body.description !== "string" || body.description.length > 500)) {
-      throw new ValidationError("description must be a string under 500 characters");
+    if (
+      body.description !== null &&
+      (typeof body.description !== "string" || body.description.length > 500)
+    ) {
+      throw new ValidationError(
+        "description must be a string under 500 characters",
+      );
     }
     result.description = body.description;
   }
@@ -28,7 +43,10 @@ export async function listCategories(userId: string) {
 }
 
 /** Throws NotFound unless the category is global or owned by the user. */
-export async function assertCategoryAccessible(userId: string, categoryId: string) {
+export async function assertCategoryAccessible(
+  userId: string,
+  categoryId: string,
+) {
   const category = await prisma.expenseCategory.findFirst({
     where: { id: categoryId, OR: [{ userId: null }, { userId }] },
   });
@@ -38,7 +56,11 @@ export async function assertCategoryAccessible(userId: string, categoryId: strin
   return category;
 }
 
-async function assertNameAvailable(userId: string, name: string, excludeId?: string) {
+async function assertNameAvailable(
+  userId: string,
+  name: string,
+  excludeId?: string,
+) {
   const clash = await prisma.expenseCategory.findFirst({
     where: {
       name,
@@ -70,7 +92,11 @@ export async function createCategory(userId: string, body: CategoryBody) {
   });
 }
 
-export async function updateCategory(userId: string, id: string, body: CategoryBody) {
+export async function updateCategory(
+  userId: string,
+  id: string,
+  body: CategoryBody,
+) {
   await getOwnCategory(userId, id);
   const data = validateCategoryBody(body, true);
   if (data.name) await assertNameAvailable(userId, data.name, id);

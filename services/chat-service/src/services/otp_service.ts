@@ -15,6 +15,10 @@ const transport = nodemailer.createTransport({
   port,
   secure: port === 465,
   auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+  // Fail well inside the gateway's 30s proxy timeout instead of nodemailer's 2-minute default.
+  connectionTimeout: 10_000,
+  greetingTimeout: 10_000,
+  socketTimeout: 15_000,
 });
 
 const hash = (otp: string) =>
@@ -35,7 +39,9 @@ export async function sendRegisterOtp(email: string): Promise<void> {
     EX: RESEND_COOLDOWN,
   });
   if (!fresh) {
-    throw new ValidationError("Please wait a minute before requesting another code");
+    throw new ValidationError(
+      "Please wait a minute before requesting another code",
+    );
   }
 
   const otp = crypto.randomInt(100000, 1000000).toString();
@@ -56,7 +62,10 @@ export async function sendRegisterOtp(email: string): Promise<void> {
 }
 
 /** Throws unless `otp` is the live code for `email`. Leaves it in place; call clearRegisterOtp once used. */
-export async function verifyRegisterOtp(email: string, otp: string): Promise<void> {
+export async function verifyRegisterOtp(
+  email: string,
+  otp: string,
+): Promise<void> {
   const k = keys(email);
   const stored = await redisClient.get(k.otp);
   if (!stored) throw new ValidationError("Code expired. Request a new one");
