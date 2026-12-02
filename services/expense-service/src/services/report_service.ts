@@ -13,19 +13,30 @@ export async function getMonthlyReport(userId: string, monthParam: unknown) {
   const { start, end, month } = parseMonth(monthParam);
   const where = { userId, spentAt: { gte: start, lte: end } };
 
-  const [expenseTotal, incomeTotal, byCategory, byPayment, byDay] = await Promise.all([
-    prisma.expense.aggregate({ where, _sum: { amount: true }, _count: true }),
-    sumIncome(userId, start, end),
-    prisma.expense.groupBy({ by: ["categoryId"], where, _sum: { amount: true }, _count: true }),
-    prisma.expense.groupBy({ by: ["paymentMethod"], where, _sum: { amount: true }, _count: true }),
-    prisma.$queryRaw<{ day: Date; total: Prisma.Decimal }[]>`
+  const [expenseTotal, incomeTotal, byCategory, byPayment, byDay] =
+    await Promise.all([
+      prisma.expense.aggregate({ where, _sum: { amount: true }, _count: true }),
+      sumIncome(userId, start, end),
+      prisma.expense.groupBy({
+        by: ["categoryId"],
+        where,
+        _sum: { amount: true },
+        _count: true,
+      }),
+      prisma.expense.groupBy({
+        by: ["paymentMethod"],
+        where,
+        _sum: { amount: true },
+        _count: true,
+      }),
+      prisma.$queryRaw<{ day: Date; total: Prisma.Decimal }[]>`
       SELECT spent_at AS day, SUM(amount) AS total
       FROM expenses
       WHERE user_id = ${userId} AND spent_at >= ${start} AND spent_at <= ${end}
       GROUP BY spent_at
       ORDER BY spent_at ASC
     `,
-  ]);
+    ]);
 
   const categories = await prisma.expenseCategory.findMany({
     where: { id: { in: byCategory.map((c) => c.categoryId) } },
@@ -69,7 +80,9 @@ function csvCell(value: unknown): string {
 }
 
 function toCsv(header: string[], rows: unknown[][]): string {
-  return [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  return (
+    [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n"
+  );
 }
 
 export async function exportCsv(userId: string, query: Record<string, string>) {
@@ -78,7 +91,9 @@ export async function exportCsv(userId: string, query: Record<string, string>) {
     throw new ValidationError("type must be expense or income");
   }
   const { start: monthStart, end: monthEnd } = parseMonth(undefined);
-  const start = query.from ? new Date(assertValidDate(query.from, "from")) : monthStart;
+  const start = query.from
+    ? new Date(assertValidDate(query.from, "from"))
+    : monthStart;
   const end = query.to ? new Date(assertValidDate(query.to, "to")) : monthEnd;
   const range = `${start.toISOString().slice(0, 10)}_${end.toISOString().slice(0, 10)}`;
 
@@ -113,7 +128,15 @@ export async function exportCsv(userId: string, query: Record<string, string>) {
   return {
     filename: `expenses_${range}.csv`,
     body: toCsv(
-      ["Date", "Category", "Amount", "Currency", "Payment Method", "Description", "Recurring"],
+      [
+        "Date",
+        "Category",
+        "Amount",
+        "Currency",
+        "Payment Method",
+        "Description",
+        "Recurring",
+      ],
       rows.map((r) => [
         r.spentAt.toISOString().slice(0, 10),
         r.category.name,

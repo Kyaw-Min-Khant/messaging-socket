@@ -12,9 +12,14 @@ const prompt = (categoryNames: string[]) =>
   "CASH for paper receipts; " +
   'date = the date on the slip as YYYY-MM-DD, or "" if none; ' +
   "note = a detailed note in English, under 400 characters: " +
-  'for a ride (Grab, taxi, etc.) the service and route as "Grab: <pickup> → <drop-off>"; ' +
-  'for food or shopping the merchant then every item with quantity, e.g. "Feel: 2x Mohinga, 1x Lime Juice"; ' +
-  "otherwise the merchant and purpose.";
+  'for a ride (Grab, taxi, etc.) use "Grab: <pickup> → <drop-off>"; ' +
+  "for food or shopping, include the merchant name and EVERY purchased product with its quantity and individual price. " +
+  'Format: "Merchant: <quantity>x <product name> (<unit price> MMK each), ..."; ' +
+  'Example: "Feel: 2x Mohinga (3,000 MMK each), 1x Lime Juice (2,000 MMK)"; ' +
+  "Include product names, quantities, and prices whenever visible on the receipt. " +
+  "If a product price is shown as a subtotal, include its total price instead of guessing the unit price. " +
+  "Do not invent missing product names, quantities, or prices. " +
+  "Otherwise, include the merchant and payment purpose.";
 
 /** Reads a base64 slip image into an expense draft. Nothing is saved. */
 export async function scanSlip(

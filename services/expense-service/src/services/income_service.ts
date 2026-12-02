@@ -14,7 +14,9 @@ const MAX_PAGE_SIZE = 100;
 
 function assertValidSource(source: unknown): string {
   if (typeof source !== "string" || !source.trim() || source.length > 100) {
-    throw new ValidationError("source is required and must be under 100 characters");
+    throw new ValidationError(
+      "source is required and must be under 100 characters",
+    );
   }
   return source.trim();
 }
@@ -23,25 +25,41 @@ function validateIncome(body: IncomeBody, partial: boolean) {
   const data: Prisma.IncomeUncheckedUpdateInput = {};
   const has = (key: keyof IncomeBody) => !partial || body[key] !== undefined;
 
-  if (has("amount")) data.amount = new Prisma.Decimal(assertValidAmount(body.amount));
+  if (has("amount"))
+    data.amount = new Prisma.Decimal(assertValidAmount(body.amount));
   if (has("source")) data.source = assertValidSource(body.source);
-  if (has("receivedAt")) data.receivedAt = new Date(assertValidDate(body.receivedAt, "receivedAt"));
-  if (body.currency !== undefined || !partial) data.currency = assertValidCurrency(body.currency);
+  if (has("receivedAt"))
+    data.receivedAt = new Date(assertValidDate(body.receivedAt, "receivedAt"));
+  if (body.currency !== undefined || !partial)
+    data.currency = assertValidCurrency(body.currency);
   if (body.description !== undefined)
-    data.description = body.description === null ? null : assertValidDescription(body.description);
+    data.description =
+      body.description === null
+        ? null
+        : assertValidDescription(body.description);
   return data;
 }
 
 export async function createIncome(userId: string, body: IncomeBody) {
-  const data = validateIncome(body, false) as Omit<Prisma.IncomeUncheckedCreateInput, "userId">;
+  const data = validateIncome(body, false) as Omit<
+    Prisma.IncomeUncheckedCreateInput,
+    "userId"
+  >;
   return prisma.income.create({ data: { ...data, userId } });
 }
 
-export async function listIncome(userId: string, query: Record<string, string>) {
+export async function listIncome(
+  userId: string,
+  query: Record<string, string>,
+) {
   const page = Math.max(1, parseInt(query.page ?? "1", 10) || 1);
   const limit = Math.min(
     MAX_PAGE_SIZE,
-    Math.max(1, parseInt(query.limit ?? String(DEFAULT_PAGE_SIZE), 10) || DEFAULT_PAGE_SIZE),
+    Math.max(
+      1,
+      parseInt(query.limit ?? String(DEFAULT_PAGE_SIZE), 10) ||
+        DEFAULT_PAGE_SIZE,
+    ),
   );
   const where: Prisma.IncomeWhereInput = {
     userId,
@@ -65,7 +83,12 @@ export async function listIncome(userId: string, query: Record<string, string>) 
   ]);
   return {
     items,
-    pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) },
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
   };
 }
 
@@ -75,9 +98,19 @@ export async function getIncomeById(userId: string, id: string) {
   return income;
 }
 
-export async function updateIncome(userId: string, id: string, body: IncomeBody) {
-  const data = validateIncome(body, true) as Prisma.IncomeUpdateManyMutationInput;
-  const { count } = await prisma.income.updateMany({ where: { id, userId }, data });
+export async function updateIncome(
+  userId: string,
+  id: string,
+  body: IncomeBody,
+) {
+  const data = validateIncome(
+    body,
+    true,
+  ) as Prisma.IncomeUpdateManyMutationInput;
+  const { count } = await prisma.income.updateMany({
+    where: { id, userId },
+    data,
+  });
   if (count === 0) throw new NotFoundError("Income not found.");
   return getIncomeById(userId, id);
 }
