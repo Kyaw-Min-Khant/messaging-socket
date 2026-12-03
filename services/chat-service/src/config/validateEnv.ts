@@ -18,7 +18,7 @@ const REQUIRED_PRODUCTION = [
   "FIREBASE_PRIVATE_KEY_ID",
   "FIREBASE_CLIENT_EMAIL",
   "FIREBASE_CLIENT_ID",
-  "BREVO_API_KEY",
+  "RESEND_API_KEY",
   "MAIL_FROM",
 ] as const;
 
@@ -30,7 +30,7 @@ const RECOMMENDED: Record<string, string> = {
     "defaults to 6379 — wrong for hosted Redis, which uses a custom port",
   REDIS_PASSWORD:
     "hosted Redis requires auth; without it the connection is refused",
-  BREVO_API_KEY: "sign-up codes can't be emailed, so nobody can register",
+  RESEND_API_KEY: "sign-up codes can't be emailed, so nobody can register",
   // INTERNAL_SECRET is warned about in app.ts, at the point it is used.
 };
 
