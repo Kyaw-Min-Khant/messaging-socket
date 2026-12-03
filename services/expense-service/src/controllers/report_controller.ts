@@ -3,7 +3,10 @@ import { asyncHandler } from "../utils/asyncHandler";
 import { requireUserId } from "../utils/requireUserId";
 
 export const getMonthlyReportController = asyncHandler(async (req, res) => {
-  const report = await reportService.getMonthlyReport(requireUserId(req), req.query.month);
+  const report = await reportService.getMonthlyReport(
+    requireUserId(req),
+    req.query.month,
+  );
   res.status(200).json({ success: true, data: report });
 });
 

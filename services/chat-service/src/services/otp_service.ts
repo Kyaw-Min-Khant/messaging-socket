@@ -1,5 +1,4 @@
 import crypto from "crypto";
-import nodemailer from "nodemailer";
 import { redisClient } from "../config/redis";
 import User from "../models/User";
 import { CustomError, ValidationError } from "./custom_error_service";
@@ -7,19 +6,71 @@ import { CustomError, ValidationError } from "./custom_error_service";
 const OTP_TTL = 600; // seconds a code stays valid
 const RESEND_COOLDOWN = 60;
 const MAX_TRIES = 5;
+const BREVO_SEND_URL = "https://api.brevo.com/v3/smtp/email";
 
-// Any SMTP provider works (Gmail App Password, Brevo, Resend); only env vars change.
-const port = Number(process.env.SMTP_PORT || 465);
-const transport = nodemailer.createTransport({
-  host: process.env.SMTP_HOST,
-  port,
-  secure: port === 465,
-  auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-  // Fail well inside the gateway's 30s proxy timeout instead of nodemailer's 2-minute default.
-  connectionTimeout: 10_000,
-  greetingTimeout: 10_000,
-  socketTimeout: 15_000,
-});
+// smtp-brevo.com is the SMTP *login*, not a mailbox. Using it as From makes
+// Brevo accept the request then drop the message before delivery.
+const NOT_A_SENDER_DOMAIN = /@(smtp-brevo|smtp-relay\.brevo|sendinblue)\.com$/i;
+
+function mailFrom(): string {
+  const raw = (process.env.MAIL_FROM || "").trim();
+  return raw.replace(/^["']|["']$/g, "");
+}
+
+function fromAddress(from: string): string {
+  const angled = /<([^>]+)>/.exec(from);
+  return (angled ? angled[1] : from).trim().toLowerCase();
+}
+
+function senderName(from: string): string {
+  const named = /^(.+?)\s*<[^>]+>$/.exec(from);
+  return (named?.[1] ?? process.env.APP_NAME ?? "Messaging App").trim();
+}
+
+async function sendOtpEmail(to: string, otp: string): Promise<void> {
+  const apiKey = process.env.BREVO_API_KEY?.trim();
+  if (!apiKey) {
+    throw new CustomError("BREVO_API_KEY is not set.", 503);
+  }
+
+  const from = mailFrom();
+  const senderEmail = fromAddress(from);
+  if (!senderEmail || NOT_A_SENDER_DOMAIN.test(senderEmail)) {
+    throw new CustomError(
+      "MAIL_FROM must be a sender you verified in Brevo (Senders & IPs), not the SMTP login (@smtp-brevo.com).",
+      503,
+    );
+  }
+
+  const response = await fetch(BREVO_SEND_URL, {
+    method: "POST",
+    headers: {
+      accept: "application/json",
+      "content-type": "application/json",
+      "api-key": apiKey,
+    },
+    body: JSON.stringify({
+      sender: { name: senderName(from), email: senderEmail },
+      to: [{ email: to }],
+      subject: "Your verification code",
+      textContent: `Your sign-up code is ${otp}. It expires in 10 minutes.\n\nIf you didn't ask for this, ignore this email.`,
+    }),
+    signal: AbortSignal.timeout(15_000),
+  });
+
+  const body = (await response.json().catch(() => ({}))) as {
+    messageId?: string;
+    message?: string;
+    code?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(
+      `Brevo ${response.status}${body.code ? ` ${body.code}` : ""}: ${body.message ?? response.statusText}`,
+    );
+  }
+  console.log("OTP email accepted:", body.messageId ?? "(no messageId)");
+}
 
 const hash = (otp: string) =>
   crypto.createHash("sha256").update(otp).digest("hex");
@@ -48,12 +99,7 @@ export async function sendRegisterOtp(email: string): Promise<void> {
   await redisClient.setEx(k.otp, OTP_TTL, hash(otp));
   await redisClient.del(k.tries);
   try {
-    await transport.sendMail({
-      from: process.env.MAIL_FROM || process.env.SMTP_USER,
-      to: email,
-      subject: `Your verification code: ${otp}`,
-      text: `Your sign-up code is ${otp}. It expires in 10 minutes.\n\nIf you didn't ask for this, ignore this email.`,
-    });
+    await sendOtpEmail(email.trim().toLowerCase(), otp);
   } catch (err) {
     console.error("OTP email failed:", err);
     await redisClient.del([k.otp, k.cool]);
