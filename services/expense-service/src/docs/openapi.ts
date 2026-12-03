@@ -80,16 +80,26 @@ export const openApiDefinition = {
     },
     {
       url: "http://localhost:4004",
-      description: "Expense service direct (only when INTERNAL_SECRET is unset)",
+      description:
+        "Expense service direct (only when INTERNAL_SECRET is unset)",
     },
   ],
   tags: [
     { name: "Health", description: "Liveness / Postgres probe" },
     { name: "Expenses", description: "CRUD and daily/category totals" },
-    { name: "Categories", description: "Global defaults plus per-user custom categories" },
-    { name: "Budgets", description: "Monthly limits (overall or per category)" },
+    {
+      name: "Categories",
+      description: "Global defaults plus per-user custom categories",
+    },
+    {
+      name: "Budgets",
+      description: "Monthly limits (overall or per category)",
+    },
     { name: "Income", description: "Income entries" },
-    { name: "Recurring", description: "Rules that generate expenses on a schedule" },
+    {
+      name: "Recurring",
+      description: "Rules that generate expenses on a schedule",
+    },
     { name: "Reports", description: "Monthly rollup and CSV export" },
   ],
   security: [{ bearerAuth: [] }, { cookieAuth: [] }],
@@ -156,7 +166,11 @@ export const openApiDefinition = {
           categoryId: { type: "string", format: "uuid", example: uuid },
           category: { type: "string", example: "FOOD" },
           paymentMethod,
-          description: { type: "string", nullable: true, example: "Lunch with team" },
+          description: {
+            type: "string",
+            nullable: true,
+            example: "Lunch with team",
+          },
           spentAt: dateOnly,
           recurringId: {
             type: "string",
@@ -170,7 +184,8 @@ export const openApiDefinition = {
       },
       BudgetWarning: {
         type: "object",
-        description: "Returned on expense create/update when a touched budget is ≥ 80% used.",
+        description:
+          "Returned on expense create/update when a touched budget is ≥ 80% used.",
         properties: {
           budgetId: { type: "string", format: "uuid" },
           category: { type: "string", nullable: true, example: "FOOD" },
@@ -290,11 +305,19 @@ export const openApiDefinition = {
         type: "object",
         required: ["amount", "categoryId", "spentAt"],
         properties: {
-          amount: { type: "number", example: 5000, description: "Positive, max 2 decimal places" },
+          amount: {
+            type: "number",
+            example: 5000,
+            description: "Positive, max 2 decimal places",
+          },
           currency: { type: "string", example: "MMK", default: "MMK" },
           categoryId: { type: "string", format: "uuid", example: uuid },
           paymentMethod: { ...paymentMethod, default: "CASH" },
-          description: { type: "string", maxLength: 500, example: "Lunch with team" },
+          description: {
+            type: "string",
+            maxLength: 500,
+            example: "Lunch with team",
+          },
           spentAt: dateOnly,
         },
       },
@@ -305,7 +328,8 @@ export const openApiDefinition = {
       get: {
         tags: ["Health"],
         summary: "Health check",
-        description: "Registered before the internal-secret guard so Render can probe it directly.",
+        description:
+          "Registered before the internal-secret guard so Render can probe it directly.",
         security: [],
         responses: {
           200: {
@@ -316,10 +340,15 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    message: { type: "string", example: "Expense service is running" },
+                    message: {
+                      type: "string",
+                      example: "Expense service is running",
+                    },
                     dependencies: {
                       type: "object",
-                      properties: { postgres: { type: "boolean", example: true } },
+                      properties: {
+                        postgres: { type: "boolean", example: true },
+                      },
                     },
                     timestamp: { type: "string", format: "date-time" },
                   },
@@ -338,7 +367,8 @@ export const openApiDefinition = {
         summary: "List default categories plus the user's own",
         responses: {
           200: {
-            description: "Global categories first (userId null), then custom ones",
+            description:
+              "Global categories first (userId null), then custom ones",
             content: {
               "application/json": {
                 schema: {
@@ -369,7 +399,11 @@ export const openApiDefinition = {
                 required: ["name"],
                 properties: {
                   name: { type: "string", maxLength: 100, example: "PETS" },
-                  description: { type: "string", maxLength: 500, example: "Pet food and vet visits" },
+                  description: {
+                    type: "string",
+                    maxLength: 500,
+                    example: "Pet food and vet visits",
+                  },
                 },
               },
             },
@@ -384,14 +418,17 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    message: { type: "string", example: "Category created successfully" },
+                    message: {
+                      type: "string",
+                      example: "Category created successfully",
+                    },
                     data: { $ref: "#/components/schemas/Category" },
                   },
                 },
               },
             },
           },
-          409: errorResponse( "Name already exists (default or own)"),
+          409: errorResponse("Name already exists (default or own)"),
           ...authErrors,
         },
       },
@@ -401,7 +438,14 @@ export const openApiDefinition = {
       put: {
         tags: ["Categories"],
         summary: "Update one of the user's custom categories",
-        parameters: [{ in: "path", name: "id", required: true, schema: { type: "string", format: "uuid" } }],
+        parameters: [
+          {
+            in: "path",
+            name: "id",
+            required: true,
+            schema: { type: "string", format: "uuid" },
+          },
+        ],
         requestBody: {
           required: true,
           content: {
@@ -410,7 +454,11 @@ export const openApiDefinition = {
                 type: "object",
                 properties: {
                   name: { type: "string", maxLength: 100, example: "PETS" },
-                  description: { type: "string", maxLength: 500, nullable: true },
+                  description: {
+                    type: "string",
+                    maxLength: 500,
+                    nullable: true,
+                  },
                 },
               },
             },
@@ -425,23 +473,33 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    message: { type: "string", example: "Category updated successfully" },
+                    message: {
+                      type: "string",
+                      example: "Category updated successfully",
+                    },
                     data: { $ref: "#/components/schemas/Category" },
                   },
                 },
               },
             },
           },
-          400: errorResponse( "Default categories cannot be modified"),
-          404: errorResponse( "Category not found"),
-          409: errorResponse( "Name already exists"),
+          400: errorResponse("Default categories cannot be modified"),
+          404: errorResponse("Category not found"),
+          409: errorResponse("Name already exists"),
           ...authErrors,
         },
       },
       delete: {
         tags: ["Categories"],
         summary: "Delete an unused custom category",
-        parameters: [{ in: "path", name: "id", required: true, schema: { type: "string", format: "uuid" } }],
+        parameters: [
+          {
+            in: "path",
+            name: "id",
+            required: true,
+            schema: { type: "string", format: "uuid" },
+          },
+        ],
         responses: {
           200: {
             description: "Category deleted",
@@ -451,14 +509,19 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    message: { type: "string", example: "Category deleted successfully" },
+                    message: {
+                      type: "string",
+                      example: "Category deleted successfully",
+                    },
                   },
                 },
               },
             },
           },
-          400: errorResponse( "Default categories cannot be deleted"),
-          409: errorResponse( "Category is still used by an expense, budget, or recurring rule"),
+          400: errorResponse("Default categories cannot be deleted"),
+          409: errorResponse(
+            "Category is still used by an expense, budget, or recurring rule",
+          ),
           ...authErrors,
         },
       },
@@ -478,14 +541,18 @@ export const openApiDefinition = {
         },
         responses: {
           201: {
-            description: "Expense created. budgetWarnings is present when a limit is ≥ 80% used.",
+            description:
+              "Expense created. budgetWarnings is present when a limit is ≥ 80% used.",
             content: {
               "application/json": {
                 schema: {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    message: { type: "string", example: "Expense created successfully" },
+                    message: {
+                      type: "string",
+                      example: "Expense created successfully",
+                    },
                     data: { $ref: "#/components/schemas/Expense" },
                     budgetWarnings: {
                       type: "array",
@@ -496,7 +563,7 @@ export const openApiDefinition = {
               },
             },
           },
-          400: errorResponse( "Validation error"),
+          400: errorResponse("Validation error"),
           ...authErrors,
         },
       },
@@ -512,19 +579,31 @@ export const openApiDefinition = {
             schema: { type: "string", example: "FOOD" },
             description: "Filter by category name",
           },
-          { in: "query", name: "page", schema: { type: "integer", default: 1 } },
-          { in: "query", name: "limit", schema: { type: "integer", default: 20, maximum: 100 } },
+          {
+            in: "query",
+            name: "page",
+            schema: { type: "integer", default: 1 },
+          },
+          {
+            in: "query",
+            name: "limit",
+            schema: { type: "integer", default: 20, maximum: 100 },
+          },
         ],
         responses: {
           200: {
-            description: "Paginated list (newest spentAt first). Due recurring rows are materialized first.",
+            description:
+              "Paginated list (newest spentAt first). Due recurring rows are materialized first.",
             content: {
               "application/json": {
                 schema: {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    data: { type: "array", items: { $ref: "#/components/schemas/Expense" } },
+                    data: {
+                      type: "array",
+                      items: { $ref: "#/components/schemas/Expense" },
+                    },
                     pagination: { $ref: "#/components/schemas/Pagination" },
                   },
                 },
@@ -595,7 +674,11 @@ export const openApiDefinition = {
                 type: "object",
                 required: ["image"],
                 properties: {
-                  image: { type: "string", format: "byte", description: "Base64 JPEG, PNG or WebP, up to ~6 MB" },
+                  image: {
+                    type: "string",
+                    format: "byte",
+                    description: "Base64 JPEG, PNG or WebP, up to ~6 MB",
+                  },
                 },
               },
             },
@@ -614,11 +697,24 @@ export const openApiDefinition = {
                       type: "object",
                       properties: {
                         amount: { ...money, nullable: true },
-                        categoryId: { type: "string", format: "uuid", nullable: true, example: uuid },
-                        category: { type: "string", nullable: true, example: "FOOD" },
+                        categoryId: {
+                          type: "string",
+                          format: "uuid",
+                          nullable: true,
+                          example: uuid,
+                        },
+                        category: {
+                          type: "string",
+                          nullable: true,
+                          example: "FOOD",
+                        },
                         paymentMethod: { ...paymentMethod, nullable: true },
                         spentAt: { ...dateOnly, nullable: true },
-                        description: { type: "string", nullable: true, example: "Lunch at Feel" },
+                        description: {
+                          type: "string",
+                          nullable: true,
+                          example: "Lunch at Feel",
+                        },
                       },
                     },
                   },
@@ -661,7 +757,7 @@ export const openApiDefinition = {
               },
             },
           },
-          404: errorResponse( "Expense not found"),
+          404: errorResponse("Expense not found"),
           ...authErrors,
         },
       },
@@ -674,7 +770,8 @@ export const openApiDefinition = {
             "application/json": {
               schema: {
                 type: "object",
-                description: "All fields optional — only provided fields are updated",
+                description:
+                  "All fields optional — only provided fields are updated",
                 properties: {
                   amount: { type: "number", example: 8000 },
                   currency: { type: "string", example: "MMK" },
@@ -696,7 +793,10 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    message: { type: "string", example: "Expense updated successfully" },
+                    message: {
+                      type: "string",
+                      example: "Expense updated successfully",
+                    },
                     data: { $ref: "#/components/schemas/Expense" },
                     budgetWarnings: {
                       type: "array",
@@ -707,8 +807,8 @@ export const openApiDefinition = {
               },
             },
           },
-          400: errorResponse( "Validation error"),
-          404: errorResponse( "Expense not found"),
+          400: errorResponse("Validation error"),
+          404: errorResponse("Expense not found"),
           ...authErrors,
         },
       },
@@ -724,13 +824,16 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    message: { type: "string", example: "Expense deleted successfully" },
+                    message: {
+                      type: "string",
+                      example: "Expense deleted successfully",
+                    },
                   },
                 },
               },
             },
           },
-          404: errorResponse( "Expense not found"),
+          404: errorResponse("Expense not found"),
           ...authErrors,
         },
       },
@@ -749,7 +852,10 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    data: { type: "array", items: { $ref: "#/components/schemas/Budget" } },
+                    data: {
+                      type: "array",
+                      items: { $ref: "#/components/schemas/Budget" },
+                    },
                   },
                 },
               },
@@ -761,7 +867,8 @@ export const openApiDefinition = {
       post: {
         tags: ["Budgets"],
         summary: "Create a monthly budget",
-        description: "Omit categoryId for an overall limit across all categories.",
+        description:
+          "Omit categoryId for an overall limit across all categories.",
         requestBody: {
           required: true,
           content: {
@@ -770,7 +877,11 @@ export const openApiDefinition = {
                 type: "object",
                 required: ["amount"],
                 properties: {
-                  categoryId: { type: "string", format: "uuid", nullable: true },
+                  categoryId: {
+                    type: "string",
+                    format: "uuid",
+                    nullable: true,
+                  },
                   amount: { type: "string", example: "300000" },
                   currency: { type: "string", example: "MMK" },
                 },
@@ -787,14 +898,19 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    message: { type: "string", example: "Budget created successfully" },
+                    message: {
+                      type: "string",
+                      example: "Budget created successfully",
+                    },
                     data: { $ref: "#/components/schemas/Budget" },
                   },
                 },
               },
             },
           },
-          409: errorResponse( "A budget already exists for this category (or overall)"),
+          409: errorResponse(
+            "A budget already exists for this category (or overall)",
+          ),
           ...authErrors,
         },
       },
@@ -836,12 +952,18 @@ export const openApiDefinition = {
 
     "/v1/api/expenses/budgets/{id}": {
       parameters: [
-        { in: "path", name: "id", required: true, schema: { type: "string", format: "uuid" } },
+        {
+          in: "path",
+          name: "id",
+          required: true,
+          schema: { type: "string", format: "uuid" },
+        },
       ],
       put: {
         tags: ["Budgets"],
         summary: "Update a budget's amount or currency",
-        description: "categoryId cannot be changed — delete and recreate instead.",
+        description:
+          "categoryId cannot be changed — delete and recreate instead.",
         requestBody: {
           required: true,
           content: {
@@ -865,15 +987,18 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    message: { type: "string", example: "Budget updated successfully" },
+                    message: {
+                      type: "string",
+                      example: "Budget updated successfully",
+                    },
                     data: { $ref: "#/components/schemas/Budget" },
                   },
                 },
               },
             },
           },
-          400: errorResponse( "categoryId cannot be changed"),
-          404: errorResponse( "Budget not found"),
+          400: errorResponse("categoryId cannot be changed"),
+          404: errorResponse("Budget not found"),
           ...authErrors,
         },
       },
@@ -889,13 +1014,16 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    message: { type: "string", example: "Budget deleted successfully" },
+                    message: {
+                      type: "string",
+                      example: "Budget deleted successfully",
+                    },
                   },
                 },
               },
             },
           },
-          404: errorResponse( "Budget not found"),
+          404: errorResponse("Budget not found"),
           ...authErrors,
         },
       },
@@ -908,8 +1036,16 @@ export const openApiDefinition = {
         parameters: [
           { in: "query", name: "startDate", schema: dateOnly },
           { in: "query", name: "endDate", schema: dateOnly },
-          { in: "query", name: "page", schema: { type: "integer", default: 1 } },
-          { in: "query", name: "limit", schema: { type: "integer", default: 20, maximum: 100 } },
+          {
+            in: "query",
+            name: "page",
+            schema: { type: "integer", default: 1 },
+          },
+          {
+            in: "query",
+            name: "limit",
+            schema: { type: "integer", default: 20, maximum: 100 },
+          },
         ],
         responses: {
           200: {
@@ -920,7 +1056,10 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    data: { type: "array", items: { $ref: "#/components/schemas/Income" } },
+                    data: {
+                      type: "array",
+                      items: { $ref: "#/components/schemas/Income" },
+                    },
                     pagination: { $ref: "#/components/schemas/Pagination" },
                   },
                 },
@@ -960,14 +1099,17 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    message: { type: "string", example: "Income created successfully" },
+                    message: {
+                      type: "string",
+                      example: "Income created successfully",
+                    },
                     data: { $ref: "#/components/schemas/Income" },
                   },
                 },
               },
             },
           },
-          400: errorResponse( "Validation error"),
+          400: errorResponse("Validation error"),
           ...authErrors,
         },
       },
@@ -975,7 +1117,12 @@ export const openApiDefinition = {
 
     "/v1/api/expenses/income/{id}": {
       parameters: [
-        { in: "path", name: "id", required: true, schema: { type: "string", format: "uuid" } },
+        {
+          in: "path",
+          name: "id",
+          required: true,
+          schema: { type: "string", format: "uuid" },
+        },
       ],
       get: {
         tags: ["Income"],
@@ -995,7 +1142,7 @@ export const openApiDefinition = {
               },
             },
           },
-          404: errorResponse( "Income not found"),
+          404: errorResponse("Income not found"),
           ...authErrors,
         },
       },
@@ -1028,14 +1175,17 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    message: { type: "string", example: "Income updated successfully" },
+                    message: {
+                      type: "string",
+                      example: "Income updated successfully",
+                    },
                     data: { $ref: "#/components/schemas/Income" },
                   },
                 },
               },
             },
           },
-          404: errorResponse( "Income not found"),
+          404: errorResponse("Income not found"),
           ...authErrors,
         },
       },
@@ -1051,13 +1201,16 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    message: { type: "string", example: "Income deleted successfully" },
+                    message: {
+                      type: "string",
+                      example: "Income deleted successfully",
+                    },
                   },
                 },
               },
             },
           },
-          404: errorResponse( "Income not found"),
+          404: errorResponse("Income not found"),
           ...authErrors,
         },
       },
@@ -1076,7 +1229,10 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    data: { type: "array", items: { $ref: "#/components/schemas/Recurring" } },
+                    data: {
+                      type: "array",
+                      items: { $ref: "#/components/schemas/Recurring" },
+                    },
                   },
                 },
               },
@@ -1120,14 +1276,17 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    message: { type: "string", example: "Recurring expense created successfully" },
+                    message: {
+                      type: "string",
+                      example: "Recurring expense created successfully",
+                    },
                     data: { $ref: "#/components/schemas/Recurring" },
                   },
                 },
               },
             },
           },
-          400: errorResponse( "Validation error"),
+          400: errorResponse("Validation error"),
           ...authErrors,
         },
       },
@@ -1135,7 +1294,12 @@ export const openApiDefinition = {
 
     "/v1/api/expenses/recurring/{id}": {
       parameters: [
-        { in: "path", name: "id", required: true, schema: { type: "string", format: "uuid" } },
+        {
+          in: "path",
+          name: "id",
+          required: true,
+          schema: { type: "string", format: "uuid" },
+        },
       ],
       get: {
         tags: ["Recurring"],
@@ -1155,14 +1319,15 @@ export const openApiDefinition = {
               },
             },
           },
-          404: errorResponse( "Recurring expense not found"),
+          404: errorResponse("Recurring expense not found"),
           ...authErrors,
         },
       },
       put: {
         tags: ["Recurring"],
         summary: "Update a rule",
-        description: "Changes apply to future occurrences only. Already generated expenses are kept.",
+        description:
+          "Changes apply to future occurrences only. Already generated expenses are kept.",
         requestBody: {
           required: true,
           content: {
@@ -1192,21 +1357,25 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    message: { type: "string", example: "Recurring expense updated successfully" },
+                    message: {
+                      type: "string",
+                      example: "Recurring expense updated successfully",
+                    },
                     data: { $ref: "#/components/schemas/Recurring" },
                   },
                 },
               },
             },
           },
-          404: errorResponse( "Recurring expense not found"),
+          404: errorResponse("Recurring expense not found"),
           ...authErrors,
         },
       },
       delete: {
         tags: ["Recurring"],
         summary: "Delete a rule",
-        description: "Generated expenses are kept; recurringId on those rows is set to null.",
+        description:
+          "Generated expenses are kept; recurringId on those rows is set to null.",
         responses: {
           200: {
             description: "Rule deleted",
@@ -1216,13 +1385,16 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    message: { type: "string", example: "Recurring expense deleted successfully" },
+                    message: {
+                      type: "string",
+                      example: "Recurring expense deleted successfully",
+                    },
                   },
                 },
               },
             },
           },
-          404: errorResponse( "Recurring expense not found"),
+          404: errorResponse("Recurring expense not found"),
           ...authErrors,
         },
       },
@@ -1233,7 +1405,12 @@ export const openApiDefinition = {
         tags: ["Recurring"],
         summary: "Pause a rule",
         parameters: [
-          { in: "path", name: "id", required: true, schema: { type: "string", format: "uuid" } },
+          {
+            in: "path",
+            name: "id",
+            required: true,
+            schema: { type: "string", format: "uuid" },
+          },
         ],
         responses: {
           200: {
@@ -1244,14 +1421,17 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    message: { type: "string", example: "Recurring expense paused" },
+                    message: {
+                      type: "string",
+                      example: "Recurring expense paused",
+                    },
                     data: { $ref: "#/components/schemas/Recurring" },
                   },
                 },
               },
             },
           },
-          404: errorResponse( "Recurring expense not found"),
+          404: errorResponse("Recurring expense not found"),
           ...authErrors,
         },
       },
@@ -1261,9 +1441,15 @@ export const openApiDefinition = {
       post: {
         tags: ["Recurring"],
         summary: "Resume a rule",
-        description: "The paused period is not back-filled. Generation continues from nextRunAt.",
+        description:
+          "The paused period is not back-filled. Generation continues from nextRunAt.",
         parameters: [
-          { in: "path", name: "id", required: true, schema: { type: "string", format: "uuid" } },
+          {
+            in: "path",
+            name: "id",
+            required: true,
+            schema: { type: "string", format: "uuid" },
+          },
         ],
         responses: {
           200: {
@@ -1274,14 +1460,17 @@ export const openApiDefinition = {
                   type: "object",
                   properties: {
                     success: { type: "boolean", example: true },
-                    message: { type: "string", example: "Recurring expense resumed" },
+                    message: {
+                      type: "string",
+                      example: "Recurring expense resumed",
+                    },
                     data: { $ref: "#/components/schemas/Recurring" },
                   },
                 },
               },
             },
           },
-          404: errorResponse( "Recurring expense not found"),
+          404: errorResponse("Recurring expense not found"),
           ...authErrors,
         },
       },
@@ -1294,7 +1483,8 @@ export const openApiDefinition = {
         parameters: [{ in: "query", name: "month", schema: month }],
         responses: {
           200: {
-            description: "Month rollup. Due recurring expenses are materialized first.",
+            description:
+              "Month rollup. Due recurring expenses are materialized first.",
             content: {
               "application/json": {
                 schema: {
@@ -1320,21 +1510,36 @@ export const openApiDefinition = {
           {
             in: "query",
             name: "type",
-            schema: { type: "string", enum: ["expense", "income"], default: "expense" },
+            schema: {
+              type: "string",
+              enum: ["expense", "income"],
+              default: "expense",
+            },
           },
-          { in: "query", name: "from", schema: dateOnly, description: "Defaults to the first day of the current month" },
-          { in: "query", name: "to", schema: dateOnly, description: "Defaults to the last day of the current month" },
+          {
+            in: "query",
+            name: "from",
+            schema: dateOnly,
+            description: "Defaults to the first day of the current month",
+          },
+          {
+            in: "query",
+            name: "to",
+            schema: dateOnly,
+            description: "Defaults to the last day of the current month",
+          },
         ],
         responses: {
           200: {
-            description: "UTF-8 CSV with BOM (Excel-friendly). Max 10,000 rows.",
+            description:
+              "UTF-8 CSV with BOM (Excel-friendly). Max 10,000 rows.",
             content: {
               "text/csv": {
                 schema: { type: "string", format: "binary" },
               },
             },
           },
-          400: errorResponse( "type must be expense or income"),
+          400: errorResponse("type must be expense or income"),
           ...authErrors,
         },
       },
