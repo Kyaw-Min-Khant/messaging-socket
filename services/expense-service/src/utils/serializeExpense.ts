@@ -1,4 +1,9 @@
-import { Expense, ExpenseCategory, Income, RecurringExpense } from "@prisma/client";
+import {
+  Expense,
+  ExpenseCategory,
+  Income,
+  RecurringExpense,
+} from "@prisma/client";
 import { ExpenseDTO, IncomeDTO, RecurringDTO } from "../types";
 
 type ExpenseWithCategory = Expense & { category: ExpenseCategory };

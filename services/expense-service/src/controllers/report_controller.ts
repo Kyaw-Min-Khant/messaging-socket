@@ -6,6 +6,7 @@ export const getMonthlyReportController = asyncHandler(async (req, res) => {
   const report = await reportService.getMonthlyReport(
     requireUserId(req),
     req.query.month,
+    req.query.currency,
   );
   res.status(200).json({ success: true, data: report });
 });

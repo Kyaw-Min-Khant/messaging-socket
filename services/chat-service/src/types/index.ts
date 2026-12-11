@@ -143,25 +143,3 @@ export interface CreateMessageRequest {
   fileName?: string;
   fileSize?: number;
 }
-
-interface QueryRequest {
-  page?: string;
-  limit?: string;
-  search?: string;
-}
-
-// Environment variables interface
-export interface EnvironmentVariables {
-  PORT: string;
-  MONGODB_URI: string;
-  JWT_SECRET: string;
-  JWT_EXPIRES_IN: string;
-  CLIENT_URL: string;
-  NODE_ENV: string;
-  FIREBASE_PROJECT_ID: string;
-  FIREBASE_PRIVATE_KEY: string;
-  FIREBASE_CLIENT_EMAIL: string;
-  REDIS_URL: string;
-  UPLOAD_PATH: string;
-  MAX_FILE_SIZE: string;
-}

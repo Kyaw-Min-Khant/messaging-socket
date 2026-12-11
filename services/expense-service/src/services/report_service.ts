@@ -1,22 +1,31 @@
 import { Prisma } from "@prisma/client";
 import { ValidationError } from "@app/shared-errors";
 import { prisma } from "../config/prisma";
-import { assertValidDate, parseMonth } from "../validators/expense_validator";
+import {
+  assertValidCurrency,
+  assertValidDate,
+  parseMonth,
+} from "../validators/expense_validator";
 import { sumIncome } from "./income_service";
 import { materializeDue } from "./recurring_service";
 
 const ZERO = new Prisma.Decimal(0);
 const MAX_EXPORT_ROWS = 10000;
 
-export async function getMonthlyReport(userId: string, monthParam: unknown) {
+export async function getMonthlyReport(
+  userId: string,
+  monthParam: unknown,
+  currencyParam: unknown,
+) {
   await materializeDue(userId);
   const { start, end, month } = parseMonth(monthParam);
-  const where = { userId, spentAt: { gte: start, lte: end } };
+  const currency = assertValidCurrency(currencyParam);
+  const where = { userId, currency, spentAt: { gte: start, lte: end } };
 
   const [expenseTotal, incomeTotal, byCategory, byPayment, byDay] =
     await Promise.all([
       prisma.expense.aggregate({ where, _sum: { amount: true }, _count: true }),
-      sumIncome(userId, start, end),
+      sumIncome(userId, start, end, currency),
       prisma.expense.groupBy({
         by: ["categoryId"],
         where,
@@ -32,7 +41,7 @@ export async function getMonthlyReport(userId: string, monthParam: unknown) {
       prisma.$queryRaw<{ day: Date; total: Prisma.Decimal }[]>`
       SELECT spent_at AS day, SUM(amount) AS total
       FROM expenses
-      WHERE user_id = ${userId} AND spent_at >= ${start} AND spent_at <= ${end}
+      WHERE user_id = ${userId} AND currency = ${currency} AND spent_at >= ${start} AND spent_at <= ${end}
       GROUP BY spent_at
       ORDER BY spent_at ASC
     `,
@@ -47,6 +56,7 @@ export async function getMonthlyReport(userId: string, monthParam: unknown) {
 
   return {
     month,
+    currency,
     totalIncome: incomeTotal.toFixed(2),
     totalExpense: totalExpense.toFixed(2),
     net: incomeTotal.minus(totalExpense).toFixed(2),

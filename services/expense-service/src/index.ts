@@ -1,18 +1,13 @@
 import dotenv from "dotenv";
 dotenv.config();
 
+import { validateEnv } from "./config/validateEnv";
+validateEnv();
+
 import app from "./app";
 import { prisma } from "./config/prisma";
+import { isDevelopment } from "./config/databaseUrl";
 import { registerShutdown } from "@app/shared-config";
-
-if (!process.env.JWT_SECRET) {
-  console.error("FATAL: JWT_SECRET is not set. Exiting.");
-  process.exit(1);
-}
-if (!process.env.DATABASE_URL) {
-  console.error("FATAL: DATABASE_URL is not set. Exiting.");
-  process.exit(1);
-}
 
 // Log but do not exit: one rejected promise should not drop every in-flight
 // response and sever the Postgres pool.
@@ -32,6 +27,9 @@ const startServer = async () => {
     const server = app.listen(PORT, () => {
       console.log(`💰 Expense service running on port ${PORT}`);
       console.log(`🔧 Environment: ${process.env.NODE_ENV || "development"}`);
+      console.log(
+        `📦 Postgres: ${isDevelopment() ? "DEV_DATABASE_URL (local)" : "DATABASE_URL (hosted)"}`,
+      );
     });
 
     registerShutdown(server, [() => prisma.$disconnect()], {

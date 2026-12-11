@@ -108,6 +108,7 @@ function toStatus(budget: BudgetWithCategory, spent: Prisma.Decimal) {
     categoryId: budget.categoryId,
     category: budget.category?.name ?? null,
     limit: limit.toFixed(2),
+    currency: budget.currency,
     spent: spent.toFixed(2),
     remaining: limit.minus(spent).toFixed(2),
     percentUsed,
@@ -115,20 +116,31 @@ function toStatus(budget: BudgetWithCategory, spent: Prisma.Decimal) {
   };
 }
 
+/** Spent per "currency:categoryId" and per "currency:" (all categories). */
 async function spentByCategory(userId: string, start: Date, end: Date) {
   const grouped = await prisma.expense.groupBy({
-    by: ["categoryId"],
+    by: ["currency", "categoryId"],
     where: { userId, spentAt: { gte: start, lte: end } },
     _sum: { amount: true },
   });
   const map = new Map<string, Prisma.Decimal>();
-  let total = new Prisma.Decimal(0);
   for (const g of grouped) {
     const sum = g._sum.amount ?? new Prisma.Decimal(0);
-    map.set(g.categoryId, sum);
-    total = total.plus(sum);
+    map.set(`${g.currency}:${g.categoryId}`, sum);
+    const totalKey = `${g.currency}:`;
+    map.set(totalKey, (map.get(totalKey) ?? new Prisma.Decimal(0)).plus(sum));
   }
-  return { map, total };
+  return map;
+}
+
+function spentFor(
+  spent: Map<string, Prisma.Decimal>,
+  budget: BudgetWithCategory,
+) {
+  return (
+    spent.get(`${budget.currency}:${budget.categoryId ?? ""}`) ??
+    new Prisma.Decimal(0)
+  );
 }
 
 export async function getBudgetStatus(userId: string, monthParam: unknown) {
@@ -141,12 +153,7 @@ export async function getBudgetStatus(userId: string, monthParam: unknown) {
   return {
     month,
     budgets: budgets.map((b) =>
-      toStatus(
-        b,
-        b.categoryId
-          ? (spent.map.get(b.categoryId) ?? new Prisma.Decimal(0))
-          : spent.total,
-      ),
+      toStatus(b, spentFor(spent, b)),
     ),
   };
 }
@@ -172,12 +179,7 @@ export async function getBudgetWarnings(
 
   return budgets
     .map((b) =>
-      toStatus(
-        b,
-        b.categoryId
-          ? (spent.map.get(b.categoryId) ?? new Prisma.Decimal(0))
-          : spent.total,
-      ),
+      toStatus(b, spentFor(spent, b)),
     )
     .filter((s) => s.percentUsed >= WARNING_THRESHOLD)
     .map(

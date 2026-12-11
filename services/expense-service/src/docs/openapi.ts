@@ -26,6 +26,15 @@ const money = {
   description: "Decimal serialized as a 2-place string",
 } as const;
 
+const currencyQuery = {
+  in: "query",
+  name: "currency",
+  description:
+    "3-letter ISO code. Totals only include records in this currency.",
+  schema: { type: "string", pattern: "^[A-Z]{3}$", default: "MMK" },
+  example: "MMK",
+} as const;
+
 const dateOnly = {
   type: "string",
   format: "date",
@@ -219,6 +228,11 @@ export const openApiDefinition = {
           categoryId: { type: "string", format: "uuid", nullable: true },
           category: { type: "string", nullable: true, example: "FOOD" },
           limit: money,
+          currency: {
+            type: "string",
+            example: "MMK",
+            description: "Only expenses in this currency count toward spent",
+          },
           spent: money,
           remaining: money,
           percentUsed: { type: "number", example: 42.5 },
@@ -262,6 +276,7 @@ export const openApiDefinition = {
         type: "object",
         properties: {
           month,
+          currency: { type: "string", example: "MMK" },
           totalIncome: money,
           totalExpense: money,
           net: money,
@@ -618,15 +633,15 @@ export const openApiDefinition = {
     "/v1/api/expenses/summary": {
       get: {
         tags: ["Expenses"],
-        summary: "Totals grouped by day or category",
+        summary: "Totals grouped by day or category (one currency)",
         parameters: [
+          currencyQuery,
           { in: "query", name: "startDate", schema: dateOnly },
           { in: "query", name: "endDate", schema: dateOnly },
           {
             in: "query",
             name: "groupBy",
-            required: true,
-            schema: { type: "string", enum: ["day", "category"] },
+            schema: { type: "string", enum: ["day", "category"], default: "day" },
             example: "category",
           },
         ],
@@ -640,12 +655,31 @@ export const openApiDefinition = {
                   properties: {
                     success: { type: "boolean", example: true },
                     data: {
-                      type: "array",
-                      items: {
-                        type: "object",
-                        properties: {
-                          label: { type: "string", example: "FOOD" },
-                          total: money,
+                      type: "object",
+                      properties: {
+                        currency: { type: "string", example: "MMK" },
+                        totalAmount: money,
+                        totalIncome: money,
+                        net: money,
+                        byCategory: {
+                          type: "array",
+                          description: "Present when groupBy=category",
+                          items: {
+                            type: "object",
+                            properties: {
+                              category: { type: "string", example: "FOOD" },
+                              total: money,
+                              count: { type: "integer", example: 6 },
+                            },
+                          },
+                        },
+                        byDay: {
+                          type: "array",
+                          description: "Present when groupBy=day",
+                          items: {
+                            type: "object",
+                            properties: { date: dateOnly, total: money },
+                          },
                         },
                       },
                     },
@@ -1479,8 +1513,11 @@ export const openApiDefinition = {
     "/v1/api/expenses/reports/monthly": {
       get: {
         tags: ["Reports"],
-        summary: "Monthly income, expense, net, and breakdowns",
-        parameters: [{ in: "query", name: "month", schema: month }],
+        summary: "Monthly income, expense, net, and breakdowns (one currency)",
+        parameters: [
+          { in: "query", name: "month", schema: month },
+          currencyQuery,
+        ],
         responses: {
           200: {
             description:

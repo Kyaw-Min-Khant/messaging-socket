@@ -6,6 +6,8 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: expenses
+    ports:
+      - "5433:5432"  # host → used by DEV_DATABASE_URL when running expense-service on the host
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:

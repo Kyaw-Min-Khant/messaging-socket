@@ -29,10 +29,15 @@ export function toDraft(
   latestDate: string,
 ): SlipDraft {
   const { amount, category, paymentMethod, date, note } = answer;
-  const minor = typeof amount === "number" && Number.isFinite(amount) ? Math.round(amount * 100) : 0;
+  const minor =
+    typeof amount === "number" && Number.isFinite(amount)
+      ? Math.round(amount * 100)
+      : 0;
   const match =
     typeof category === "string"
-      ? categories.find((c) => c.name.toUpperCase() === category.trim().toUpperCase())
+      ? categories.find(
+          (c) => c.name.toUpperCase() === category.trim().toUpperCase(),
+        )
       : undefined;
   // Round-tripping through Date rejects impossible days like 2026-02-31.
   const validDate =
@@ -47,7 +52,10 @@ export function toDraft(
     categoryId: match?.id ?? null,
     category: match?.name ?? null,
     paymentMethod:
-      typeof paymentMethod === "string" && PAYMENT_METHODS.includes(paymentMethod) ? paymentMethod : null,
+      typeof paymentMethod === "string" &&
+      PAYMENT_METHODS.includes(paymentMethod)
+        ? paymentMethod
+        : null,
     spentAt: validDate ? date : null,
     description: description || null,
   };

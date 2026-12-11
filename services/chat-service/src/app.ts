@@ -5,13 +5,8 @@ import helmet from "helmet";
 import morgan from "morgan";
 import compression from "compression";
 import cookieParser from "cookie-parser";
-import dotenv from "dotenv";
 import routes from "./routes";
-import {
-  get404HTML,
-  getErrorHTML,
-  getWelcomeHTML,
-} from "./utils/htmlTemplates";
+import { get404HTML, getWelcomeHTML } from "./utils/htmlTemplates";
 import swaggerUi from "swagger-ui-express";
 import swaggerJsdoc from "swagger-jsdoc";
 import { errorHandler } from "./middleware/error_middleware";
@@ -19,7 +14,6 @@ import { getAllowedOrigins, isOriginAllowed } from "./config/cors";
 import mongoose from "mongoose";
 import { redisClient } from "./config/redis";
 import { createInternalOnly } from "./middleware/internal_auth";
-dotenv.config();
 
 const app = express();
 
@@ -135,31 +129,6 @@ app.get("/", (req, res) => {
 });
 
 app.use(errorHandler);
-
-// Error handling middleware
-app.use(
-  (
-    err: Error,
-    req: express.Request,
-    res: express.Response,
-    _next: express.NextFunction,
-  ) => {
-    console.error("❌ Error:", err.stack);
-    const acceptsHTML = req.accepts("html");
-
-    if (acceptsHTML) {
-      res.status(500).send(getErrorHTML(500, "Something went wrong!"));
-    } else {
-      res.status(500).json({
-        success: false,
-        error:
-          process.env.NODE_ENV === "development"
-            ? err.message
-            : "Something went wrong!",
-      });
-    }
-  },
-);
 
 // 404 handler
 app.use("*", (req, res) => {

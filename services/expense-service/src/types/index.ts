@@ -38,6 +38,7 @@ export interface SummaryQuery {
   startDate?: string;
   endDate?: string;
   groupBy?: "day" | "category";
+  currency?: string;
 }
 
 export interface CategoryBody {
