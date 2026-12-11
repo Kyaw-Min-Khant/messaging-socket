@@ -5,6 +5,7 @@ import {
   validateCreateExpense,
   validateUpdateExpense,
   assertValidCategoryFilter,
+  assertValidCurrency,
 } from "../validators/expense_validator";
 import { assertCategoryAccessible } from "./category_service";
 import { sumIncome } from "./income_service";
@@ -151,15 +152,17 @@ export async function getSummary(userId: string, query: SummaryQuery) {
     : new Date(now.getFullYear(), now.getMonth(), 1);
   const endDate = query.endDate ? new Date(query.endDate) : now;
   const groupBy = query.groupBy === "category" ? "category" : "day";
+  const currency = assertValidCurrency(query.currency);
 
   const totalResult = await prisma.expense.aggregate({
-    where: { userId, spentAt: { gte: startDate, lte: endDate } },
+    where: { userId, currency, spentAt: { gte: startDate, lte: endDate } },
     _sum: { amount: true },
   });
   const totalExpense = totalResult._sum.amount ?? new Prisma.Decimal(0);
   const totalAmount = totalExpense.toFixed(2);
-  const income = await sumIncome(userId, startDate, endDate);
+  const income = await sumIncome(userId, startDate, endDate, currency);
   const totals = {
+    currency,
     totalAmount,
     totalIncome: income.toFixed(2),
     net: income.minus(totalExpense).toFixed(2),
@@ -168,7 +171,7 @@ export async function getSummary(userId: string, query: SummaryQuery) {
   if (groupBy === "category") {
     const grouped = await prisma.expense.groupBy({
       by: ["categoryId"],
-      where: { userId, spentAt: { gte: startDate, lte: endDate } },
+      where: { userId, currency, spentAt: { gte: startDate, lte: endDate } },
       _sum: { amount: true },
       _count: true,
     });
@@ -193,7 +196,7 @@ export async function getSummary(userId: string, query: SummaryQuery) {
   const byDay = await prisma.$queryRaw<{ day: Date; total: Prisma.Decimal }[]>`
     SELECT DATE_TRUNC('day', spent_at) AS day, SUM(amount) AS total
     FROM expenses
-    WHERE user_id = ${userId} AND spent_at >= ${startDate} AND spent_at <= ${endDate}
+    WHERE user_id = ${userId} AND currency = ${currency} AND spent_at >= ${startDate} AND spent_at <= ${endDate}
     GROUP BY day
     ORDER BY day ASC
   `;

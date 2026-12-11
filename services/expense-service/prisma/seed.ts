@@ -1,6 +1,12 @@
-import { PrismaClient } from "@prisma/client";
+import dotenv from "dotenv";
+dotenv.config();
 
-const prisma = new PrismaClient();
+import { PrismaClient } from "@prisma/client";
+import { resolveDatabaseUrl } from "../src/config/databaseUrl";
+
+const prisma = new PrismaClient({
+  datasources: { db: { url: resolveDatabaseUrl() } },
+});
 
 const CATEGORIES = [
   { name: "FOOD", description: "Groceries, restaurants, and food delivery" },
@@ -32,8 +38,6 @@ const CATEGORIES = [
 ];
 
 async function main() {
-  console.log("Seeding expense categories...");
-
   // Global categories have userId null. Prisma can't upsert on a compound key
   // containing null, so look up by name among global rows instead.
   for (const cat of CATEGORIES) {

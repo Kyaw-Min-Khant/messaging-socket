@@ -60,10 +60,7 @@ export function assertValidDescription(description: unknown): string | undefined
 export function validateCreateExpense(body: CreateExpenseBody) {
   return {
     amount: assertValidAmount(body.amount),
-    currency:
-      body.currency && typeof body.currency === "string"
-        ? body.currency
-        : "MMK",
+    currency: assertValidCurrency(body.currency),
     categoryId: assertValidCategoryId(body.categoryId),
     paymentMethod: assertValidPaymentMethod(body.paymentMethod),
     description: assertValidDescription(body.description),
@@ -74,12 +71,8 @@ export function validateCreateExpense(body: CreateExpenseBody) {
 export function validateUpdateExpense(body: UpdateExpenseBody) {
   const result: Record<string, unknown> = {};
   if (body.amount !== undefined) result.amount = assertValidAmount(body.amount);
-  if (body.currency !== undefined) {
-    if (typeof body.currency !== "string") {
-      throw new ValidationError("currency must be a string");
-    }
-    result.currency = body.currency;
-  }
+  if (body.currency !== undefined)
+    result.currency = assertValidCurrency(body.currency);
   if (body.categoryId !== undefined)
     result.categoryId = assertValidCategoryId(body.categoryId);
   if (body.paymentMethod !== undefined)

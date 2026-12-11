@@ -9,7 +9,13 @@ const categories = [
 
 test("valid answer maps to a draft", () => {
   const draft = toDraft(
-    { amount: 12500, category: "food", paymentMethod: "KBZ_PAY", date: "2026-10-20", note: " Lunch at Feel " },
+    {
+      amount: 12500,
+      category: "food",
+      paymentMethod: "KBZ_PAY",
+      date: "2026-10-20",
+      note: " Lunch at Feel ",
+    },
     categories,
     "2026-10-23",
   );
@@ -25,11 +31,31 @@ test("valid answer maps to a draft", () => {
 
 test("invalid fields become null", () => {
   for (const date of ["2026-12-01", "2026-02-31", "20/10/2026", ""]) {
-    const draft = toDraft({ amount: 0, category: "PETS", paymentMethod: "BITCOIN", date, note: "  " }, categories, "2026-10-23");
-    assert.deepEqual(Object.values(draft), [null, null, null, null, null, null], date);
+    const draft = toDraft(
+      {
+        amount: 0,
+        category: "PETS",
+        paymentMethod: "BITCOIN",
+        date,
+        note: "  ",
+      },
+      categories,
+      "2026-10-23",
+    );
+    assert.deepEqual(
+      Object.values(draft),
+      [null, null, null, null, null, null],
+      date,
+    );
   }
-  assert.equal(toDraft({ amount: "5000" }, categories, "2026-10-23").amount, null);
-  assert.equal(toDraft({ amount: 5000.505 }, categories, "2026-10-23").amount, "5000.51");
+  assert.equal(
+    toDraft({ amount: "5000" }, categories, "2026-10-23").amount,
+    null,
+  );
+  assert.equal(
+    toDraft({ amount: 5000.505 }, categories, "2026-10-23").amount,
+    "5000.51",
+  );
 });
 
 test("image type sniffing", () => {

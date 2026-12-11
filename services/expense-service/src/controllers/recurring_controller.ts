@@ -47,13 +47,11 @@ export const pauseRecurringController = asyncHandler(async (req, res) => {
     req.params.id,
     false,
   );
-  res
-    .status(200)
-    .json({
-      success: true,
-      message: "Recurring expense paused",
-      data: serializeRecurring(rule),
-    });
+  res.status(200).json({
+    success: true,
+    message: "Recurring expense paused",
+    data: serializeRecurring(rule),
+  });
 });
 
 export const resumeRecurringController = asyncHandler(async (req, res) => {
@@ -62,13 +60,11 @@ export const resumeRecurringController = asyncHandler(async (req, res) => {
     req.params.id,
     true,
   );
-  res
-    .status(200)
-    .json({
-      success: true,
-      message: "Recurring expense resumed",
-      data: serializeRecurring(rule),
-    });
+  res.status(200).json({
+    success: true,
+    message: "Recurring expense resumed",
+    data: serializeRecurring(rule),
+  });
 });
 
 export const deleteRecurringController = asyncHandler(async (req, res) => {

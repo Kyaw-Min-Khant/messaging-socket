@@ -33,7 +33,9 @@ export function registerShutdown(
 
     // Force exit if a hung connection keeps the loop alive past the deadline.
     const forced = setTimeout(() => {
-      console.error(`⚠️ ${name}: drain timed out after ${timeoutMs}ms, forcing exit`);
+      console.error(
+        `⚠️ ${name}: drain timed out after ${timeoutMs}ms, forcing exit`,
+      );
       process.exit(1);
     }, timeoutMs);
     forced.unref();

@@ -63,10 +63,8 @@ services:
       # Set these manually in the Render dashboard
       - key: MONGODB_URI
         sync: false
-      # services/chat-service/src/config/redis.ts reads host, port AND password separately — Redis
-      # Cloud uses a non-default port and requires auth, so all three are
-      # required. Without them the client silently falls back to :6379 with no
-      # password and /v1/api/health reports redis:false.
+      # Host, port, and password. validateEnv refuses to boot production
+      # without all three. Redis Cloud uses a non-default port and requires auth.
       - key: REDIS_URL
         sync: false
       - key: REDIS_PORT

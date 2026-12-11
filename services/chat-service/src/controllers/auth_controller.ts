@@ -74,8 +74,7 @@ export const register = async (
 const MAX_AGE_SEC = 15 * 24 * 60 * 60;
 
 function setAuthCookie(res: Response, token: string): void {
-  const isDeployed =
-    process.env.NODE_ENV === "production" || process.env.NODE_ENV === "golive";
+  const isDeployed = process.env.NODE_ENV !== "development";
 
   if (isDeployed) {
     // SameSite=None; Partitioned (CHIPS) — required for cross-site cookies on
@@ -96,8 +95,7 @@ function setAuthCookie(res: Response, token: string): void {
 }
 
 function clearAuthCookie(res: Response): void {
-  const isDeployed =
-    process.env.NODE_ENV === "production" || process.env.NODE_ENV === "golive";
+  const isDeployed = process.env.NODE_ENV !== "development";
 
   if (isDeployed) {
     res.setHeader(

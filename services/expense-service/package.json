@@ -8,10 +8,10 @@
     "start": "node dist/index.js",
     "test": "tsc && node --test \"dist/**/*.test.js\"",
     "dev": "prisma generate && ts-node-dev --respawn --transpile-only src/index.ts",
-    "prisma:migrate": "prisma migrate dev",
-    "prisma:deploy": "prisma migrate deploy",
-    "prisma:studio": "prisma studio",
-    "prisma:seed": "ts-node-dev --transpile-only prisma/seed.ts"
+    "prisma:migrate": "node prisma/run.cjs migrate dev",
+    "prisma:deploy": "node prisma/run.cjs migrate deploy",
+    "prisma:studio": "node prisma/run.cjs studio",
+    "prisma:seed": "node prisma/run.cjs db seed"
   },
   "prisma": {
     "seed": "ts-node-dev --transpile-only prisma/seed.ts"

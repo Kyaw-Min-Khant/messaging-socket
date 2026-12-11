@@ -2,50 +2,30 @@
  * Fails fast at startup if required configuration is missing, listing every
  * missing variable at once.
  *
- * Without this, a blank env var surfaces as whatever the downstream client
- * happens to throw — mongoose reports `uri must be a string, got "undefined"`,
- * Firebase throws on an invalid cert — so a half-configured deploy is found one
- * variable per deploy cycle instead of all at once.
+ * Both environments use the same names. `.env.development` and
+ * `.env.production` supply different values; nothing here switches on DEV_*.
  */
 
 const REQUIRED_PRODUCTION = [
   "JWT_SECRET",
   "MONGODB_URI",
   "REDIS_URL",
+  "REDIS_PORT",
+  "REDIS_PASSWORD",
   "CLIENT_URL",
   "FIREBASE_PROJECT_ID",
   "FIREBASE_PRIVATE_KEY",
-  "FIREBASE_PRIVATE_KEY_ID",
   "FIREBASE_CLIENT_EMAIL",
-  "FIREBASE_CLIENT_ID",
   "RESEND_API_KEY",
   "MAIL_FROM",
 ] as const;
 
-const REQUIRED_DEVELOPMENT = ["JWT_SECRET", "DEV_MONGODB_URI"] as const;
-
-// Not fatal, but each has a silent-failure mode worth naming.
-const RECOMMENDED: Record<string, string> = {
-  REDIS_PORT:
-    "defaults to 6379 — wrong for hosted Redis, which uses a custom port",
-  REDIS_PASSWORD:
-    "hosted Redis requires auth; without it the connection is refused",
-  RESEND_API_KEY: "sign-up codes can't be emailed, so nobody can register",
-  // INTERNAL_SECRET is warned about in app.ts, at the point it is used.
-};
+const REQUIRED_DEVELOPMENT = ["JWT_SECRET", "MONGODB_URI"] as const;
 
 export function validateEnv(): void {
   const isDev = process.env.NODE_ENV === "development";
   const required = isDev ? REQUIRED_DEVELOPMENT : REQUIRED_PRODUCTION;
-
   const missing = required.filter((key) => !process.env[key]?.trim());
-  const missingRecommended = Object.keys(RECOMMENDED).filter(
-    (key) => !process.env[key]?.trim(),
-  );
-
-  for (const key of missingRecommended) {
-    console.warn(`⚠️  ${key} is not set — ${RECOMMENDED[key]}`);
-  }
 
   if (missing.length === 0) return;
 
@@ -57,9 +37,9 @@ export function validateEnv(): void {
     console.error(`   • ${key}`);
   }
   console.error(
-    `\nOn Render these are the "sync: false" entries in render.yaml — the ` +
-      `blueprint creates them blank and they must be filled in per service ` +
-      `in the dashboard (Environment tab).\n`,
+    `\nLocal: services/chat-service/.env.${process.env.NODE_ENV}\n` +
+      `Render: the "sync: false" entries in render.yaml — fill them in the ` +
+      `dashboard (Environment tab).\n`,
   );
   process.exit(1);
 }

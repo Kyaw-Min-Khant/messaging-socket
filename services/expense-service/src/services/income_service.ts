@@ -120,9 +120,14 @@ export async function deleteIncome(userId: string, id: string) {
   if (count === 0) throw new NotFoundError("Income not found.");
 }
 
-export async function sumIncome(userId: string, start: Date, end: Date) {
+export async function sumIncome(
+  userId: string,
+  start: Date,
+  end: Date,
+  currency: string,
+) {
   const result = await prisma.income.aggregate({
-    where: { userId, receivedAt: { gte: start, lte: end } },
+    where: { userId, currency, receivedAt: { gte: start, lte: end } },
     _sum: { amount: true },
   });
   return result._sum.amount ?? new Prisma.Decimal(0);

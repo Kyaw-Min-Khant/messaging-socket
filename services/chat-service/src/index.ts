@@ -1,13 +1,11 @@
+import "./config/loadEnv";
 import { createServer } from "http";
 import mongoose from "mongoose";
 import app from "./app";
 import connectDB from "./config/database";
 import initializeFirebase from "./config/firebase";
 import { connectRedis, redisClient } from "./config/redis";
-import dotenv from "dotenv";
 import { validateEnv } from "./config/validateEnv";
-
-dotenv.config();
 
 validateEnv();
 
