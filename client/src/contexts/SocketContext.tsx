@@ -1,7 +1,9 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -16,9 +18,13 @@ interface SocketContextValue {
   connected: boolean;
   /** Connected now, or last seen within the grace window. */
   isOnline: (friend: Friend) => boolean;
-  /** Most recent last-seen time we know of (live socket event or API). */
+  /** Most recent last-seen time we know of, from messaging-service. */
   lastSeenOf: (friend: Friend) => string | undefined;
+  /** Ask messaging-service for these users' presence; repeated on every reconnect. */
+  requestPresence: (ids: string[]) => void;
 }
+
+type PresenceMap = Record<string, { isOnline: boolean; lastSeen?: string }>;
 
 const SocketContext = createContext<SocketContextValue | null>(null);
 
@@ -31,6 +37,7 @@ export function SocketProvider({ children }: { children: ReactNode }) {
   );
   const [offlineAt, setOfflineAt] = useState<Map<string, number>>(new Map());
   const [now, setNow] = useState(() => Date.now());
+  const watched = useRef<string[]>([]);
 
   // Re-evaluate presence periodically so the grace window expires on screen.
   useEffect(() => {
@@ -55,7 +62,26 @@ export function SocketProvider({ children }: { children: ReactNode }) {
       withCredentials: true,
     });
 
-    s.on("connect", () => setConnected(true));
+    s.on("connect", () => {
+      setConnected(true);
+      if (watched.current.length) s.emit("getPresence", { ids: watched.current });
+    });
+    s.on("presence", (p: PresenceMap) => {
+      setOnlineUsers((prev) => {
+        const next = new Map(prev);
+        for (const [id, v] of Object.entries(p)) next.set(id, v.isOnline);
+        return next;
+      });
+      setOfflineAt((prev) => {
+        const next = new Map(prev);
+        for (const [id, v] of Object.entries(p)) {
+          const t = v.lastSeen ? Date.parse(v.lastSeen) : NaN;
+          // Keep a newer live userOffline time over an older stored one.
+          if (!isNaN(t) && t > (next.get(id) ?? 0)) next.set(id, t);
+        }
+        return next;
+      });
+    });
     s.on("disconnect", () => setConnected(false));
     s.on("userOnline", ({ id }: { id: string }) =>
       setOnlineUsers((prev) => new Map(prev).set(id, true)),
@@ -74,19 +100,26 @@ export function SocketProvider({ children }: { children: ReactNode }) {
     };
   }, [user]);
 
+  const requestPresence = useCallback(
+    (ids: string[]) => {
+      watched.current = ids;
+      if (socket?.connected && ids.length) socket.emit("getPresence", { ids });
+    },
+    [socket],
+  );
+
   const lastSeenOf = (friend: Friend) => {
-    const live = offlineAt.get(friend.id);
-    return live !== undefined ? new Date(live).toISOString() : friend.lastSeen;
+    const t = offlineAt.get(friend.id);
+    return t !== undefined ? new Date(t).toISOString() : undefined;
   };
 
   const isOnline = (friend: Friend) => {
-    const live = onlineUsers.get(friend.id);
-    if (live ?? friend.isOnline) return true;
+    if (onlineUsers.get(friend.id)) return true;
     return seenRecently(lastSeenOf(friend), now);
   };
 
   return (
-    <SocketContext.Provider value={{ socket, onlineUsers, connected, isOnline, lastSeenOf }}>
+    <SocketContext.Provider value={{ socket, onlineUsers, connected, isOnline, lastSeenOf, requestPresence }}>
       {children}
     </SocketContext.Provider>
   );

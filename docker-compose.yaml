@@ -38,11 +38,11 @@ services:
     restart: unless-stopped
 
   # ── Chat service — auth, users, friends, chat history (internal only) ─────
-  chat-service:
+  identity-service:
     build:
       context: .
-      dockerfile: services/chat-service/Dockerfile
-    env_file: services/chat-service/.env
+      dockerfile: services/identity-service/Dockerfile
+    env_file: services/identity-service/.env
     environment:
       NODE_ENV: production
       PORT: 1500
@@ -54,12 +54,12 @@ services:
     restart: unless-stopped
 
   # ── Socket service (Go) — Socket.IO for real-time messaging (internal only) ─
-  socket-go:
+  messaging-service:
     build:
       context: .
-      dockerfile: services/socket-go/Dockerfile
-    # Same Mongo/Redis/JWT/Firebase settings as chat-service
-    env_file: services/chat-service/.env
+      dockerfile: services/messaging-service/Dockerfile
+    # Same Mongo/Redis/JWT/Firebase settings as identity-service
+    env_file: services/identity-service/.env
     environment:
       NODE_ENV: production
       PORT: 1600
@@ -77,15 +77,15 @@ services:
     environment:
       NODE_ENV: production
       # Docker service names resolve to internal IPs — no public URLs needed
-      CHAT_SERVICE_URL: http://chat-service:1500
-      SOCKET_SERVICE_URL: http://socket-go:1600
+      IDENTITY_SERVICE_URL: http://identity-service:1500
+      MESSAGING_SERVICE_URL: http://messaging-service:1600
       EXPENSE_SERVICE_URL: http://expense-service:4004
       INTERNAL_SECRET: ${INTERNAL_SECRET:-local-dev-internal-secret}
     ports:
       - "80:4000"   # server port 80 → gateway port 4000
     depends_on:
-      - chat-service
-      - socket-go
+      - identity-service
+      - messaging-service
       - expense-service
     networks:
       - backend

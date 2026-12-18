@@ -10,13 +10,13 @@ import (
 )
 
 type Config struct {
-	Port           string
-	Env            string
-	AllowedOrigins []string
-	ChatServiceURL string
-	ExpenseURL     string
-	SocketURL      string
-	InternalSecret string
+	Port                string
+	Env                 string
+	AllowedOrigins      []string
+	IdentityServiceURL  string
+	ExpenseURL          string
+	MessagingServiceURL string
+	InternalSecret      string
 	// TrustProxyHops is how many reverse proxies sit in front of the gateway
 	// (Render's edge = 1). Equivalent to Express's `trust proxy` hop count.
 	TrustProxyHops int
@@ -27,14 +27,14 @@ func (c *Config) IsDevelopment() bool { return c.Env == "development" }
 func Load() *Config {
 	env := os.Getenv("NODE_ENV")
 	return &Config{
-		Port:           orDefault(os.Getenv("PORT"), "4000"),
-		Env:            env,
-		AllowedOrigins: allowedOrigins(os.Getenv("CLIENT_URL"), env == "development"),
-		ChatServiceURL: withScheme(os.Getenv("CHAT_SERVICE_URL"), "http://localhost:1500"),
-		ExpenseURL:     withScheme(os.Getenv("EXPENSE_SERVICE_URL"), "http://localhost:4004"),
-		SocketURL:      withScheme(os.Getenv("SOCKET_SERVICE_URL"), "http://localhost:1600"),
-		InternalSecret: os.Getenv("INTERNAL_SECRET"),
-		TrustProxyHops: atoiOr(os.Getenv("TRUST_PROXY_HOPS"), 1),
+		Port:                orDefault(os.Getenv("PORT"), "4000"),
+		Env:                 env,
+		AllowedOrigins:      allowedOrigins(os.Getenv("CLIENT_URL"), env == "development"),
+		IdentityServiceURL:  withScheme(os.Getenv("IDENTITY_SERVICE_URL"), "http://localhost:1500"),
+		ExpenseURL:          withScheme(os.Getenv("EXPENSE_SERVICE_URL"), "http://localhost:4004"),
+		MessagingServiceURL: withScheme(os.Getenv("MESSAGING_SERVICE_URL"), "http://localhost:1600"),
+		InternalSecret:      os.Getenv("INTERNAL_SECRET"),
+		TrustProxyHops:      atoiOr(os.Getenv("TRUST_PROXY_HOPS"), 1),
 	}
 }
 

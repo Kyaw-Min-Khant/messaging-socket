@@ -1,6 +1,6 @@
 // Package proxy is the gateway's routing targets. /v1/api/expenses goes to
-// expense-service, /socket.io to socket-go, and everything else to
-// chat-service. A newly extracted service gets its own entry here — this is
+// expense-service, /socket.io and /v1/api/conversations to messaging-service, and
+// everything else to identity-service. A newly extracted service gets its own entry here — this is
 // the one place that changes to cut traffic over (or roll it back).
 package proxy
 
@@ -57,7 +57,7 @@ func New(target string, opts Options) (http.Handler, error) {
 			}
 		},
 		ModifyResponse: func(res *http.Response) error {
-			// The gateway owns CORS. socket-go sets its own Access-Control-*
+			// The gateway owns CORS. messaging-service sets its own Access-Control-*
 			// headers, and ReverseProxy adds upstream headers to ours — two
 			// Allow-Origin values make the browser reject the response.
 			for k := range res.Header {

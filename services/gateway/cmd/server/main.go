@@ -71,18 +71,27 @@ func newHandler(cfg *config.Config) (http.Handler, error) {
 		return nil, err
 	}
 	// Same timeout + error contract as expense: without it a cold or hung
-	// chat-service holds the connection open on the path that carries auth.
-	chatService, err := proxy.New(cfg.ChatServiceURL, proxy.Options{
+	// identity-service holds the connection open on the path that carries auth.
+	identityService, err := proxy.New(cfg.IdentityServiceURL, proxy.Options{
 		Name: "Server", Timeout: 30 * time.Second, InternalSecret: cfg.InternalSecret,
 	})
 	if err != nil {
 		return nil, err
 	}
 	// Socket.IO opens with HTTP polling before upgrading to a WebSocket; both
-	// go through this one proxy, and both carry the internal secret (socket-go
+	// go through this one proxy, and both carry the internal secret (messaging-service
 	// 403s without it).
-	socket, err := proxy.New(cfg.SocketURL, proxy.Options{
+	socket, err := proxy.New(cfg.MessagingServiceURL, proxy.Options{
 		Name: "Socket service", InternalSecret: cfg.InternalSecret, Streaming: true,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// Message history is plain REST on messaging-service, so it gets a normal timeout
+	// instead of the socket proxy's unlimited one.
+	history, err := proxy.New(cfg.MessagingServiceURL, proxy.Options{
+		Name: "Socket service", Timeout: 30 * time.Second, InternalSecret: cfg.InternalSecret,
 	})
 	if err != nil {
 		return nil, err
@@ -99,9 +108,9 @@ func newHandler(cfg *config.Config) (http.Handler, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", health.Live)
 	mux.HandleFunc("GET /health/ready", health.Ready([]health.Upstream{
-		{Name: "chat-service", URL: cfg.ChatServiceURL + "/v1/api/health"},
+		{Name: "identity-service", URL: cfg.IdentityServiceURL + "/v1/api/health"},
 		{Name: "expense-service", URL: cfg.ExpenseURL + "/v1/api/health"},
-		{Name: "socket-go", URL: cfg.SocketURL + "/health"},
+		{Name: "messaging-service", URL: cfg.MessagingServiceURL + "/health"},
 	}))
 
 	mux.Handle("/socket.io", socket)
@@ -111,16 +120,19 @@ func newHandler(cfg *config.Config) (http.Handler, error) {
 	mux.Handle("/v1/api/expenses/", general.Middleware(expense))
 	mux.Handle("/v1/api/expenses/scan", general.Middleware(scanLimit.Middleware(scan)))
 
+	// messaging-service owns conversations and messages.
+	mux.Handle("/v1/api/conversations/", general.Middleware(history))
+
 	// Auth requests count against both limiters, as in the Node gateway.
-	authLimited := general.Middleware(auth.Middleware(chatService))
+	authLimited := general.Middleware(auth.Middleware(identityService))
 	for _, p := range []string{"/v1/api/auth/login", "/v1/api/auth/register"} {
 		mux.Handle(p, authLimited)
 		mux.Handle(p+"/", authLimited)
 	}
 
-	// Everything else (auth, users, friends, chat history) is chat-service.
+	// Everything else (auth, users, friends) is identity-service.
 	// A newly extracted service cuts its prefix over above this line.
-	mux.Handle("/v1/api/", general.Middleware(chatService))
+	mux.Handle("/v1/api/", general.Middleware(identityService))
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
