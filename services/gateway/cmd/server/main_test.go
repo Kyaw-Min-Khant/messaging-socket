@@ -35,13 +35,13 @@ func (r *recorder) count() int {
 }
 
 func TestRouting(t *testing.T) {
-	chatService, expense, socket := newRecorder(), newRecorder(), newRecorder()
-	defer chatService.srv.Close()
+	identityService, expense, socket := newRecorder(), newRecorder(), newRecorder()
+	defer identityService.srv.Close()
 	defer expense.srv.Close()
 	defer socket.srv.Close()
 
 	h, err := newHandler(&config.Config{
-		ChatServiceURL: chatService.srv.URL, ExpenseURL: expense.srv.URL, SocketURL: socket.srv.URL,
+		IdentityServiceURL: identityService.srv.URL, ExpenseURL: expense.srv.URL, MessagingServiceURL: socket.srv.URL,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -59,10 +59,11 @@ func TestRouting(t *testing.T) {
 		{"/v1/api/expenses", expense},
 		{"/v1/api/expenses/budgets/1", expense},
 		{"/v1/api/expenses/scan", expense},
-		{"/v1/api/expensesX", chatService}, // prefix match is per path segment
-		{"/v1/api/users/friends", chatService},
-		{"/v1/api/auth/login", chatService},
+		{"/v1/api/expensesX", identityService}, // prefix match is per path segment
+		{"/v1/api/users/friends", identityService},
+		{"/v1/api/auth/login", identityService},
 		{"/socket.io/?EIO=4&transport=polling", socket},
+		{"/v1/api/conversations/64f1a2b3c4d5e6f7a8b9c0d1/messages", socket},
 	}
 	for _, c := range cases {
 		before := c.want.count()
@@ -85,7 +86,7 @@ func TestRouting(t *testing.T) {
 func TestRateLimitScopes(t *testing.T) {
 	up := newRecorder()
 	defer up.srv.Close()
-	h, _ := newHandler(&config.Config{ChatServiceURL: up.srv.URL, ExpenseURL: up.srv.URL, SocketURL: up.srv.URL})
+	h, _ := newHandler(&config.Config{IdentityServiceURL: up.srv.URL, ExpenseURL: up.srv.URL, MessagingServiceURL: up.srv.URL})
 	get := func(path string) int {
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest("GET", path, nil))

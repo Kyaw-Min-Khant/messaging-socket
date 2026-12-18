@@ -1,6 +1,6 @@
 # Messaging Socket Data Model
 
-The app keeps data in three stores. chat-service (REST) and socket-go (real-time) own users, chat and friends in MongoDB. The expense service owns money data in PostgreSQL. Redis holds short-lived presence and auth cache. The stores share one key: the Mongo `User._id`, which Postgres stores as a plain `user_id` string with no foreign key.
+The app keeps data in three stores. In MongoDB, identity-service owns users and friends, and messaging-service owns conversations and messages. The expense service owns money data in PostgreSQL. Redis holds presence (messaging-service) plus the auth cache and sign-up codes (identity-service). The stores share one key: the Mongo `User._id`, which Postgres stores as a plain `user_id` string with no foreign key.
 
 ## How the stores connect
 
@@ -8,19 +8,20 @@ The app keeps data in three stores. chat-service (REST) and socket-go (real-time
 flowchart LR
   C[Client :3000] --> G[Gateway]
   G -->|/v1/api/expenses/**| E[expense-service :4004]
-  G -->|everything else| M[chat-service :1500]
-  G -->|/socket.io| S[socket-go :1600]
-  M --> MG[(MongoDB<br/>users, chat, friends)]
-  M --> R[(Redis<br/>presence, auth cache)]
-  S --> MG
-  S --> R
+  G -->|everything else| M[identity-service :1500]
+  G -->|/socket.io, /v1/api/conversations| S[messaging-service :1600]
+  M --> MU[(MongoDB<br/>users, friends)]
+  M --> R[(Redis<br/>auth cache, OTP)]
+  S --> MM[(MongoDB<br/>conversations, messages)]
+  S -. "reads fcmtoken" .-> MU
+  S --> RP[(Redis<br/>connectedUsers, lastSeen)]
   E --> PG[(PostgreSQL<br/>expenses, budgets, income)]
-  PG -. "user_id = User._id (JWT userId)" .-> MG
+  PG -. "user_id = User._id (JWT userId)" .-> MU
 ```
 
 ## MongoDB
 
-Schemas: Mongoose models in `services/chat-service/src/models/*.ts`. socket-go (`services/socket-go/internal/store`) writes the same `users`, `conversations` and `messages` collections directly with the Go driver, keeping documents in the shape Mongoose expects (`createdAt`, `updatedAt`, `__v`).
+Schemas: `users` and `friends` are Mongoose models in `services/identity-service/src/models/*.ts`. `conversations` and `messages` are Go structs in `services/messaging-service/internal/store`, which creates their indexes at startup. messaging-service reads one field from `users` (`fcmtoken`) and never writes it.
 
 ```mermaid
 erDiagram
@@ -30,9 +31,6 @@ erDiagram
   Conversation ||--o{ Message : "contains"
   User ||--o{ Message : "sender"
   Conversation |o--o| Message : "lastMessage"
-  User ||--o{ Room : "createdBy"
-  User }o--o{ Room : "members / admins"
-  Room |o--o| Message : "lastMessage"
 
   User {
     ObjectId _id PK
@@ -41,8 +39,6 @@ erDiagram
     string password "bcrypt hash"
     string avatar
     string fcmtoken
-    boolean isOnline "indexed"
-    Date lastSeen
     Date createdAt
     Date updatedAt
   }
@@ -74,32 +70,20 @@ erDiagram
     Date seenAt
     Date createdAt
   }
-  Room {
-    ObjectId _id PK
-    string name "3-50 chars"
-    string description "max 200"
-    boolean isPrivate
-    ObjectId createdBy FK "User"
-    ObjectId_array members FK "User"
-    ObjectId_array admins FK "User"
-    ObjectId lastMessage FK "Message"
-    Date createdAt
-    Date updatedAt
-  }
 ```
 
 ### Indexes
 
-- **users** username, email (unique), isOnline
-- **conversations** participants, participants.0 + participants.1, lastMessage
-- **messages** conversation + createdAt desc, sender, status
-- **rooms** name, members, isPrivate
+- **users** username, email (unique)
+- **conversations** participants (created by messaging-service)
+- **messages** conversation + createdAt desc (created by messaging-service)
+
+Databases created before this split may still hold older indexes (`isOnline`, `participants.0 + participants.1`, `lastMessage`, `sender`, `status`, and the `rooms` indexes). Nothing uses them, so they can be dropped.
 - **friends** none besides \_id
 
 ### Rules in code
 
-- **Conversation** pre-save rejects anything but 2 unique participants
-- **Conversation** chat-service's findOrCreateConversation sorts the 2 ids before saving. socket-go saves them as [sender, recipient]. Both look up with `$all`, so order doesn't affect lookup
+- **Conversation** messaging-service saves participants as [sender, recipient] and looks them up with `$all`, so order doesn't matter. Reading history never creates a conversation
 - **User** pre-save hashes password (bcrypt, cost 12)
 - **User** JWT payload: userId, email, username
 
@@ -190,15 +174,19 @@ erDiagram
 
 ## Redis
 
-Clients: node-redis in `services/chat-service/src/middleware/auth.ts`, go-redis in `services/socket-go/internal/presence`.
+Clients: node-redis in `services/identity-service/src/middleware/auth.ts`, go-redis in `services/messaging-service/internal/presence`.
 
 ### connectedUsers
 
-- **hash** socket.id → user entry JSON (`id`, `userId`, `username`, `socketId`, `isOnline`, `lastSeen`). Written by socket-go: set on connect, removed on disconnect.
+- **hash** socket.id → user entry JSON (`id`, `userId`, `username`, `socketId`, `isOnline`, `lastSeen`). Written by messaging-service: set on connect, removed on disconnect.
+
+### lastSeen
+
+- **hash** userId → ISO time of the user's last disconnect. Written by messaging-service when a user's last socket closes; read by the `getPresence` event.
 
 ### user:{userId}
 
-- **string** cached user for chat-service's auth middleware, 60 s expiry. Deleted when the user changes.
+- **string** cached user for identity-service's auth middleware, 60 s expiry. Deleted when the user changes.
 
 ## Things the schema doesn't enforce
 
@@ -206,10 +194,8 @@ Clients: node-redis in `services/chat-service/src/middleware/auth.ts`, go-redis 
 
 **Duplicate friend requests are possible.** There is no unique index on `(requester, receiver)`, and nothing stops A→B and B→A both existing.
 
-**Room messages have nowhere to live.** `Room.lastMessage` points at Message, but `Message.conversation` is required and there is no `room` field.
-
 **No cross-database cleanup.** Deleting a Mongo user leaves their Postgres rows behind, because `user_id` is not a real foreign key.
 
-**Conversation summary fields are never written.** Nothing sets `Conversation.lastMessage` or `unreadCount` (socket-go creates conversations with an empty `unreadCount`), and `Message.deliveredAt` is never set when the status changes to `delivered`.
+**Conversation summary fields are never written.** Nothing sets `Conversation.lastMessage` or `unreadCount` (messaging-service creates conversations with an empty `unreadCount`), and `Message.deliveredAt` is never set when the status changes to `delivered`.
 
-Messages are routed per user, not per socket: socket-go puts every socket of a user in a room named after the `userId`, so several tabs and devices all receive events. Redis is not used for routing.
+Messages are routed per user, not per socket: messaging-service puts every socket of a user in a room named after the `userId`, so several tabs and devices all receive events. Redis is not used for routing.

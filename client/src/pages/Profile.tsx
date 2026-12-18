@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { differenceInCalendarDays, format, formatDistanceToNow } from "date-fns";
+import { differenceInCalendarDays, format } from "date-fns";
 import { Link, useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 import { useAuth } from "../contexts/AuthContext";
@@ -230,12 +230,6 @@ export function Profile() {
                 value={format(new Date(user.createdAt), "MMMM d, yyyy")}
               />
             )}
-            <Row
-              icon="🕒"
-              tint="bg-sky-500/15"
-              label="Last seen"
-              value={user.isOnline ? "Active now" : formatDistanceToNow(new Date(user.lastSeen), { addSuffix: true })}
-            />
             <button onClick={openPicker} className="w-full text-left hover:bg-gray-800/50 transition-colors rounded-b-3xl">
               <Row
                 icon="🎨"

@@ -1,8 +1,8 @@
 # Socket.IO API
 
-Real-time events are served by **socket-go** (`services/socket-go`, Go). Clients always connect through the **gateway**, which proxies `/socket.io` and adds the `X-Internal-Secret` header that socket-go requires.
+Real-time events are served by **messaging-service** (`services/messaging-service`, Go). Clients always connect through the **gateway**, which proxies `/socket.io` and adds the `X-Internal-Secret` header that messaging-service requires.
 
-Event names and payload shapes are the client contract. The handlers live in `services/socket-go/internal/socket/handlers.go`.
+Event names and payload shapes are the client contract. The handlers live in `services/messaging-service/internal/socket/handlers.go`.
 
 ## Connection
 
@@ -15,7 +15,7 @@ const socket = io('https://<gateway-host>', { withCredentials: true });
 
 ### Authentication
 
-The JWT is checked during the handshake, before the connection is accepted. socket-go reads it from:
+The JWT is checked during the handshake, before the connection is accepted. messaging-service reads it from:
 
 1. the `token` cookie set by `POST /v1/api/auth/login` (browsers, with `withCredentials: true`), or
 2. `handshake.auth.token` (mobile and other non-browser clients):
@@ -37,7 +37,7 @@ A rejected handshake arrives as `connect_error`:
 socket.on('connect_error', (err) => console.error(err.message));
 ```
 
-A connection made straight to socket-go (`:1600`), without the gateway, is refused with HTTP 403 whenever `INTERNAL_SECRET` is set.
+A connection made straight to messaging-service (`:1600`), without the gateway, is refused with HTTP 403 whenever `INTERNAL_SECRET` is set.
 
 ### What happens on connect
 
@@ -103,6 +103,14 @@ socket.emit('authenticate');
 
 The caller receives `authenticated`, and every other connected socket receives `userOnline`.
 
+### `getPresence`
+
+Ask for the online state of up to 200 users (extra ids are dropped). The server answers with a `presence` event. The web client sends it for friends and suggested users after they load, and again on every reconnect.
+
+```javascript
+socket.emit('getPresence', { ids: ['650000000000000000000002', '650000000000000000000003'] });
+```
+
 ## Server → client events
 
 ### `authenticated`
@@ -165,7 +173,15 @@ Broadcast when a user's **last** socket disconnects. Closing one of several tabs
 { id: string, username: string, isOnline: false, lastSeen: string }
 ```
 
-On that last disconnect, MongoDB `isOnline` is set to `false` and `lastSeen` is updated. Each disconnecting socket is also removed from the Redis `connectedUsers` hash.
+On that last disconnect, the Redis `lastSeen` hash is updated for the user. Each disconnecting socket is also removed from the Redis `connectedUsers` hash. Presence is no longer stored in MongoDB.
+
+### `presence`
+
+Reply to `getPresence`. `isOnline` means the user has a socket open now. `lastSeen` is when their last socket closed, and is missing if they never disconnected since this was introduced.
+
+```javascript
+{ [userId: string]: { isOnline: boolean, lastSeen?: string } }
+```
 
 ### `error`
 

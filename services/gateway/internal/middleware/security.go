@@ -43,7 +43,7 @@ func ClearSecurityHeaders(h http.Header) {
 }
 
 // FillSecurityHeaders sets any default the upstream response didn't send
-// (socket-go doesn't use helmet).
+// (messaging-service doesn't use helmet).
 func FillSecurityHeaders(h http.Header) {
 	for k, v := range securityHeaders {
 		if h.Get(k) == "" {

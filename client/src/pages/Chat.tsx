@@ -1,12 +1,19 @@
+import { useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Sidebar } from "../components/Sidebar";
 import { ChatWindow } from "../components/ChatWindow";
 import { useFriends } from "../hooks/useFriends";
+import { useSocket } from "../contexts/SocketContext";
 
 export function Chat() {
   const { friendId } = useParams();
   const navigate = useNavigate();
   const friendsData = useFriends();
+  const { requestPresence } = useSocket();
+  const { friends, availableUsers } = friendsData;
+  useEffect(() => {
+    requestPresence([...friends, ...availableUsers].map((u) => u.id));
+  }, [friends, availableUsers, requestPresence]);
   const selectedFriend = friendsData.friends.find((f) => f.id === friendId) ?? null;
 
   // Phones show one pane at a time: the list, or the open conversation.

@@ -3,8 +3,6 @@ export interface AuthUser {
   username: string;
   email: string;
   avatar?: string;
-  isOnline: boolean;
-  lastSeen: string;
   createdAt?: string;
 }
 
@@ -12,8 +10,6 @@ export interface Friend {
   id: string;
   username: string;
   avatar?: string;
-  isOnline: boolean;
-  lastSeen?: string;
 }
 
 export interface FriendRequest {

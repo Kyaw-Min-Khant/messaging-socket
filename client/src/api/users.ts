@@ -6,9 +6,6 @@ function normalizeFriend(u: Record<string, unknown>): Friend {
     id: (u._id ?? u.id) as string,
     username: u.username as string,
     avatar: u.avatar as string | undefined,
-    isOnline: (u.isOnline as boolean) ?? false,
-    // No fallback to "now": that would make every friend look online for the grace window.
-    lastSeen: u.lastSeen as string | undefined,
   };
 }
 
