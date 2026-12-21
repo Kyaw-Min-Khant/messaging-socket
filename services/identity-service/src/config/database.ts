@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 const MONGODB_URI = process.env.MONGODB_URI as string;
 
 export const connectDB = async (): Promise<void> => {
+  if (mongoose.connection.readyState === 1) return;
   try {
     const conn = await mongoose.connect(MONGODB_URI);
     console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
@@ -20,7 +21,9 @@ export const connectDB = async (): Promise<void> => {
     // SIGINT handler here would race it and exit before the drain completed.
   } catch (error) {
     console.error("❌ Error connecting to MongoDB:", error);
-    process.exit(1);
+    // Rethrow, don't exit: index.ts exits on startup failure, and on Vercel
+    // the lazy connect in app.ts retries on the next request.
+    throw error;
   }
 };
 
