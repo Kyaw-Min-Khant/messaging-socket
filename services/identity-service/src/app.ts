@@ -12,7 +12,9 @@ import swaggerJsdoc from "swagger-jsdoc";
 import { errorHandler } from "./middleware/error_middleware";
 import { getAllowedOrigins, isOriginAllowed } from "./config/cors";
 import mongoose from "mongoose";
-import { redisClient } from "./config/redis";
+import { connectRedis, redisClient } from "./config/redis";
+import connectDB from "./config/database";
+import initializeFirebase from "./config/firebase";
 import { createInternalOnly } from "./middleware/internal_auth";
 
 const app = express();
@@ -25,6 +27,25 @@ app.set("trust proxy", 1);
 // Security middleware
 app.use(helmet());
 app.use(compression());
+
+// Vercel imports this app directly and never runs index.ts's startServer(),
+// so open Mongo/Redis/Firebase on the first request. Memoized so concurrent
+// requests share one attempt; reset on failure so the next request retries.
+let ready: Promise<void> | undefined;
+app.use(async (_req, _res, next) => {
+  ready ??= (async () => {
+    await connectDB();
+    initializeFirebase();
+    await connectRedis();
+  })();
+  try {
+    await ready;
+    next();
+  } catch (err) {
+    ready = undefined;
+    next(err);
+  }
+});
 
 // Health check is registered before the internal guard so Render can probe it
 // directly — the guard would otherwise 403 every health check and fail the

@@ -33,7 +33,8 @@ type probeResult struct {
 
 // Ready reports whether the gateway can serve traffic, probing every upstream.
 func Ready(upstreams []Upstream) http.HandlerFunc {
-	client := &http.Client{Timeout: 3 * time.Second}
+	// Vercel cold starts (function boot + DB connect) routinely exceed 3s.
+	client := &http.Client{Timeout: 15 * time.Second}
 	return func(w http.ResponseWriter, r *http.Request) {
 		results := make([]probeResult, len(upstreams))
 		var wg sync.WaitGroup
