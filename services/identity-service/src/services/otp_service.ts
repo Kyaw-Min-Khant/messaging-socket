@@ -13,7 +13,8 @@ const hash = (otp: string) =>
 export type OtpPurpose = "register" | "reset";
 const keys = (email: string, purpose: OtpPurpose = "register") => {
   // Register keeps its original key names so codes already in flight still work.
-  const e = (purpose === "register" ? "" : `${purpose}:`) + email.trim().toLowerCase();
+  const e =
+    (purpose === "register" ? "" : `${purpose}:`) + email.trim().toLowerCase();
   return { otp: `otp:${e}`, tries: `otp-tries:${e}`, cool: `otp-cool:${e}` };
 };
 
@@ -82,6 +83,29 @@ export async function verifyRegisterOtp(
     throw new ValidationError("Too many wrong codes. Request a new one");
   }
   throw new ValidationError("Wrong code");
+}
+
+/**
+ * Step 2 of forgot-password: the code checked out, so swap it for a random
+ * single-use token (valid as long as a code) that authorizes setting a new password.
+ */
+export async function issueResetToken(email: string): Promise<string> {
+  const token = crypto.randomBytes(32).toString("hex");
+  await redisClient.setEx(
+    `reset-token:${hash(token)}`,
+    OTP_TTL,
+    email.trim().toLowerCase(),
+  );
+  return token;
+}
+
+/** Returns the token's email and deletes it, so it works exactly once. */
+export async function consumeResetToken(token: string): Promise<string> {
+  const email = await redisClient.getDel(`reset-token:${hash(String(token))}`);
+  if (!email) {
+    throw new ValidationError("Reset session expired. Request a new code");
+  }
+  return email;
 }
 
 export async function clearRegisterOtp(

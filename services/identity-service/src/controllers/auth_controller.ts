@@ -9,6 +9,8 @@ import {
 } from "../services/custom_error_service";
 import {
   clearRegisterOtp,
+  consumeResetToken,
+  issueResetToken,
   sendRegisterOtp,
   sendResetOtp,
   verifyRegisterOtp,
@@ -95,7 +97,30 @@ export const forgotPassword = async (
   }
 };
 
-// @desc    Set a new password with the emailed code
+// @desc    Check the emailed reset code; on success returns a one-time resetToken
+// @route   POST /api/auth/password/verify-otp
+export const verifyResetOtp = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const { email, otp } = req.body ?? {};
+    if (!isEmail(email) || !otp) {
+      throw new ValidationError("Email and code are required");
+    }
+    await verifyRegisterOtp(email, otp, "reset");
+    // The code is spent here; the token carries the reset to the next screen.
+    await clearRegisterOtp(email, "reset");
+    const resetToken = await issueResetToken(email);
+    res.json({ success: true, message: "Code verified", data: { resetToken } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Set a new password with the resetToken from verify-otp
+//          (or, for older app builds, with email + otp directly)
 // @route   POST /api/auth/password/reset
 export const resetPassword = async (
   req: Request,
@@ -103,16 +128,27 @@ export const resetPassword = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
-    const { email, otp, password } = req.body ?? {};
-    if (!isEmail(email) || !otp) {
-      throw new ValidationError("Email and code are required");
-    }
+    const { email, otp, resetToken, password, confirmPassword } =
+      req.body ?? {};
+    // Validate before spending the token, so a typo doesn't burn it.
     if (!isPassword(password)) {
       throw new ValidationError("Password must be at least 6 characters long");
     }
-    await verifyRegisterOtp(email, otp, "reset");
-    await auth_service.resetPassword(email, password);
-    await clearRegisterOtp(email, "reset");
+    if (confirmPassword !== undefined && confirmPassword !== password) {
+      throw new ValidationError("Passwords do not match");
+    }
+
+    if (resetToken) {
+      const tokenEmail = await consumeResetToken(resetToken);
+      await auth_service.resetPassword(tokenEmail, password);
+    } else {
+      if (!isEmail(email) || !otp) {
+        throw new ValidationError("resetToken (or email and code) is required");
+      }
+      await verifyRegisterOtp(email, otp, "reset");
+      await auth_service.resetPassword(email, password);
+      await clearRegisterOtp(email, "reset");
+    }
     res.json({ success: true, message: "Password has been reset" });
   } catch (error) {
     next(error);
@@ -134,10 +170,14 @@ export const changePassword = async (
       throw new ValidationError("Current password is required");
     }
     if (!isPassword(newPassword)) {
-      throw new ValidationError("New password must be at least 6 characters long");
+      throw new ValidationError(
+        "New password must be at least 6 characters long",
+      );
     }
     if (currentPassword === newPassword) {
-      throw new ValidationError("New password must differ from the current one");
+      throw new ValidationError(
+        "New password must differ from the current one",
+      );
     }
     await auth_service.changePassword(
       String(req.user.id),
