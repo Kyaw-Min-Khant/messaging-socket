@@ -6,6 +6,9 @@ import {
   logout,
   getUser,
   updateFcmToken,
+  forgotPassword,
+  resetPassword,
+  changePassword,
 } from "../controllers/auth_controller";
 import { auth } from "../middleware/auth";
 
@@ -16,11 +19,15 @@ const router = Router();
 router.post("/register/send-otp", sendOtp);
 router.post("/register", register);
 router.post("/login", login);
+// Under /password so the gateway's auth rate limiter covers it too.
+router.post("/password/forgot", forgotPassword);
+router.post("/password/reset", resetPassword);
 
 // Protected routes
 router.get("/user", auth as any, getUser as any);
 router.post("/logout", auth as any, logout as any);
 router.put("/fcmtoken", auth as any, updateFcmToken as any);
+router.put("/password", auth as any, changePassword as any);
 
 export default router;
 
@@ -195,6 +202,134 @@ export default router;
  *               $ref: '#/components/schemas/ApiError'
  *       429:
  *         description: Too many login attempts (10 per 15 min)
+ */
+
+/**
+ * @openapi
+ * /v1/api/auth/password/forgot:
+ *   post:
+ *     summary: Email a 6-digit password-reset code (valid 10 minutes, one per minute)
+ *     description: Replies the same whether or not the email is registered.
+ *     tags:
+ *       - Auth
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [email]
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 example: "johndoe@example.com"
+ *     responses:
+ *       200:
+ *         description: Code sent (if the account exists)
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/SuccessMessage'
+ *       400:
+ *         description: Invalid email, or asked again within a minute
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ApiError'
+ *       503:
+ *         description: The email could not be sent
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ApiError'
+ */
+
+/**
+ * @openapi
+ * /v1/api/auth/password/reset:
+ *   post:
+ *     summary: Set a new password using the emailed reset code
+ *     tags:
+ *       - Auth
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [email, otp, password]
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 example: "johndoe@example.com"
+ *               otp:
+ *                 type: string
+ *                 description: Code from POST /v1/api/auth/password/forgot
+ *                 example: "482913"
+ *               password:
+ *                 type: string
+ *                 minLength: 6
+ *                 example: "newsecurepassword"
+ *     responses:
+ *       200:
+ *         description: Password reset
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/SuccessMessage'
+ *       400:
+ *         description: Missing fields, short password, or wrong/expired code
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ApiError'
+ */
+
+/**
+ * @openapi
+ * /v1/api/auth/password:
+ *   put:
+ *     summary: Change the current user's password
+ *     tags:
+ *       - Auth
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [currentPassword, newPassword]
+ *             properties:
+ *               currentPassword:
+ *                 type: string
+ *                 example: "securepassword"
+ *               newPassword:
+ *                 type: string
+ *                 minLength: 6
+ *                 example: "newsecurepassword"
+ *     responses:
+ *       200:
+ *         description: Password changed
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/SuccessMessage'
+ *       400:
+ *         description: Missing fields, short password, or same as current
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ApiError'
+ *       401:
+ *         description: Not logged in, or current password is incorrect
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ApiError'
  */
 
 /**

@@ -10,8 +10,14 @@ import {
 import {
   clearRegisterOtp,
   sendRegisterOtp,
+  sendResetOtp,
   verifyRegisterOtp,
 } from "../services/otp_service";
+
+const isEmail = (v: unknown): v is string =>
+  typeof v === "string" && /^\S+@\S+\.\S+$/.test(v);
+const isPassword = (v: unknown): v is string =>
+  typeof v === "string" && v.length >= 6;
 
 // @desc    Email a sign-up code
 // @route   POST /api/auth/register/send-otp
@@ -22,7 +28,7 @@ export const sendOtp = async (
 ): Promise<void> => {
   try {
     const { email } = req.body ?? {};
-    if (typeof email !== "string" || !/^\S+@\S+\.\S+$/.test(email)) {
+    if (!isEmail(email)) {
       throw new ValidationError("A valid email is required");
     }
     await sendRegisterOtp(email);
@@ -63,6 +69,82 @@ export const register = async (
       success: true,
       message: "User registered successfully",
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Email a password-reset code
+// @route   POST /api/auth/password/forgot
+export const forgotPassword = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const { email } = req.body ?? {};
+    if (!isEmail(email)) throw new ValidationError("A valid email is required");
+    await sendResetOtp(email);
+    // Same reply whether or not the account exists.
+    res.json({
+      success: true,
+      message: "If that email is registered, a reset code has been sent",
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Set a new password with the emailed code
+// @route   POST /api/auth/password/reset
+export const resetPassword = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const { email, otp, password } = req.body ?? {};
+    if (!isEmail(email) || !otp) {
+      throw new ValidationError("Email and code are required");
+    }
+    if (!isPassword(password)) {
+      throw new ValidationError("Password must be at least 6 characters long");
+    }
+    await verifyRegisterOtp(email, otp, "reset");
+    await auth_service.resetPassword(email, password);
+    await clearRegisterOtp(email, "reset");
+    res.json({ success: true, message: "Password has been reset" });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Change password while logged in
+// @route   PUT /api/auth/password
+// @access  Private
+export const changePassword = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    if (!req.user) throw new UnauthorizedError("User not found");
+    const { currentPassword, newPassword } = req.body ?? {};
+    if (typeof currentPassword !== "string" || !currentPassword) {
+      throw new ValidationError("Current password is required");
+    }
+    if (!isPassword(newPassword)) {
+      throw new ValidationError("New password must be at least 6 characters long");
+    }
+    if (currentPassword === newPassword) {
+      throw new ValidationError("New password must differ from the current one");
+    }
+    await auth_service.changePassword(
+      String(req.user.id),
+      currentPassword,
+      newPassword,
+    );
+    res.json({ success: true, message: "Password changed" });
   } catch (error) {
     next(error);
   }

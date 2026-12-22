@@ -125,7 +125,7 @@ func newHandler(cfg *config.Config) (http.Handler, error) {
 
 	// Auth requests count against both limiters, as in the Node gateway.
 	authLimited := general.Middleware(auth.Middleware(identityService))
-	for _, p := range []string{"/v1/api/auth/login", "/v1/api/auth/register"} {
+	for _, p := range []string{"/v1/api/auth/login", "/v1/api/auth/register", "/v1/api/auth/password"} {
 		mux.Handle(p, authLimited)
 		mux.Handle(p+"/", authLimited)
 	}

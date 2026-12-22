@@ -35,6 +35,23 @@ class AuthService {
     return;
   }
 
+  async changePassword(userId: string, current: string, next: string) {
+    const user = await User.findById(userId);
+    if (!user) throw new UnauthorizedError("User not found");
+    if (!(await user.comparePassword(current))) {
+      throw new UnauthorizedError("Current password is incorrect");
+    }
+    user.password = next; // hashed by the pre-save hook
+    await user.save();
+  }
+
+  async resetPassword(email: string, password: string) {
+    const user = await User.findOne({ email: email.trim().toLowerCase() });
+    if (!user) throw new ValidationError("Code expired. Request a new one");
+    user.password = password;
+    await user.save();
+  }
+
   async login({ email, password, fcmtoken }: LoginRequest) {
     const user = await User.findOne({ email });
     if (!user) {

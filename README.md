@@ -28,7 +28,7 @@ Browser  (Vite :3000 / Vercel)
 Gateway  (:4000)                         ← only public origin
    │  CORS, security headers, gzip, access log
    │  stamps X-Internal-Secret
-   │  rate-limits /v1/api (100/min per IP), plus /auth/login|register (50 / 30 min)
+   │  rate-limits /v1/api (100/min per IP), plus /auth/login|register|password (50 / 30 min)
    │
    ├── /v1/api/expenses/**       →  expense-service   (:4004)      →  PostgreSQL
    ├── /v1/api/conversations/**  →  messaging-service (:1600, Go)  →  MongoDB (messages) + Redis
@@ -225,11 +225,15 @@ Creating or updating an expense may include `budgetWarnings` when a touched budg
 
 | Method | Path | Auth | |
 |--------|------|------|--|
-| POST | `/v1/api/auth/register` | — | Create account |
+| POST | `/v1/api/auth/register/send-otp` | — | Email a sign-up code |
+| POST | `/v1/api/auth/register` | — | Create account (`otp` from send-otp) |
 | POST | `/v1/api/auth/login` | — | Sets `token` cookie |
 | POST | `/v1/api/auth/logout` | ✓ | Clears cookie |
 | GET | `/v1/api/auth/user` | ✓ | Current user |
 | PUT | `/v1/api/auth/fcmtoken` | ✓ | FCM token |
+| POST | `/v1/api/auth/password/forgot` | — | Email a reset code (same reply for unknown emails) |
+| POST | `/v1/api/auth/password/reset` | — | `{ email, otp, password }` sets a new password |
+| PUT | `/v1/api/auth/password` | ✓ | `{ currentPassword, newPassword }` |
 | GET | `/v1/api/users` | ✓ | Discoverable users |
 | GET | `/v1/api/users/friends` | ✓ | Friends |
 | GET | `/v1/api/users/friendrequest` | ✓ | Pending requests |
