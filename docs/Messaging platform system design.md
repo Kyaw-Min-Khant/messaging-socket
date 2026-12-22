@@ -35,7 +35,7 @@ Solid boxes run your code. Pink pills are databases. Dashed boxes are third-part
 | Part | Stack | Owns | Stores |
 | --- | --- | --- | --- |
 | Gateway | Go | Routing, CORS, rate limits, internal secret | Rate-limit counts in memory |
-| identity-service | Node, Express, Mongoose | Sign-up with email OTP, login, users, friends | MongoDB users and friends, Redis (OTP codes, 60s profile cache) |
+| identity-service | Node, Express, Mongoose | Sign-up with email OTP, login, password reset (email OTP) and change, users, friends | MongoDB users and friends, Redis (OTP codes, 60s profile cache) |
 | messaging-service | Go, Socket.IO | Live messages, message history REST, typing, read receipts, online status, push | MongoDB conversations and messages, Redis (connected users, last seen) |
 | expense-service | Node, Express, Prisma | Expenses, income, budgets, recurring rules, reports, slip scan | PostgreSQL |
 | Client | React, Vite, Tailwind | Chat and expense screens | None |

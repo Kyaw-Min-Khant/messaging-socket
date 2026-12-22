@@ -10,8 +10,10 @@ const MAX_TRIES = 5;
 
 const hash = (otp: string) =>
   crypto.createHash("sha256").update(otp).digest("hex");
-const keys = (email: string) => {
-  const e = email.trim().toLowerCase();
+export type OtpPurpose = "register" | "reset";
+const keys = (email: string, purpose: OtpPurpose = "register") => {
+  // Register keeps its original key names so codes already in flight still work.
+  const e = (purpose === "register" ? "" : `${purpose}:`) + email.trim().toLowerCase();
   return { otp: `otp:${e}`, tries: `otp-tries:${e}`, cool: `otp-cool:${e}` };
 };
 
@@ -20,7 +22,22 @@ export async function sendRegisterOtp(email: string): Promise<void> {
   if (await User.exists({ email: email.trim().toLowerCase() })) {
     throw new ValidationError("User with this email already exists");
   }
-  const k = keys(email);
+  await issueOtp(email, "register", "Your verification code", "sign-up code");
+}
+
+/** Emails a 6-digit password-reset code. Silently does nothing for unknown emails. */
+export async function sendResetOtp(email: string): Promise<void> {
+  if (!(await User.exists({ email: email.trim().toLowerCase() }))) return;
+  await issueOtp(email, "reset", "Reset your password", "password reset code");
+}
+
+async function issueOtp(
+  email: string,
+  purpose: OtpPurpose,
+  subject: string,
+  label: string,
+): Promise<void> {
+  const k = keys(email, purpose);
   const fresh = await redisClient.set(k.cool, "1", {
     NX: true,
     EX: RESEND_COOLDOWN,
@@ -37,8 +54,8 @@ export async function sendRegisterOtp(email: string): Promise<void> {
   try {
     await sendMail({
       to: email.trim().toLowerCase(),
-      subject: "Your verification code",
-      text: `Your sign-up code is ${otp}. It expires in 10 minutes.\n\nIf you didn't ask for this, ignore this email.`,
+      subject,
+      text: `Your ${label} is ${otp}. It expires in 10 minutes.\n\nIf you didn't ask for this, ignore this email.`,
     });
   } catch (err) {
     console.error("OTP email failed:", err);
@@ -51,8 +68,9 @@ export async function sendRegisterOtp(email: string): Promise<void> {
 export async function verifyRegisterOtp(
   email: string,
   otp: string,
+  purpose: OtpPurpose = "register",
 ): Promise<void> {
-  const k = keys(email);
+  const k = keys(email, purpose);
   const stored = await redisClient.get(k.otp);
   if (!stored) throw new ValidationError("Code expired. Request a new one");
   if (stored === hash(String(otp).trim())) return;
@@ -66,7 +84,10 @@ export async function verifyRegisterOtp(
   throw new ValidationError("Wrong code");
 }
 
-export async function clearRegisterOtp(email: string): Promise<void> {
-  const k = keys(email);
+export async function clearRegisterOtp(
+  email: string,
+  purpose: OtpPurpose = "register",
+): Promise<void> {
+  const k = keys(email, purpose);
   await redisClient.del([k.otp, k.tries]);
 }
