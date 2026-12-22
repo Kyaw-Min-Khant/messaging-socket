@@ -7,6 +7,7 @@ import {
   getUser,
   updateFcmToken,
   forgotPassword,
+  verifyResetOtp,
   resetPassword,
   changePassword,
 } from "../controllers/auth_controller";
@@ -21,6 +22,7 @@ router.post("/register", register);
 router.post("/login", login);
 // Under /password so the gateway's auth rate limiter covers it too.
 router.post("/password/forgot", forgotPassword);
+router.post("/password/verify-otp", verifyResetOtp);
 router.post("/password/reset", resetPassword);
 
 // Protected routes
@@ -247,9 +249,9 @@ export default router;
 
 /**
  * @openapi
- * /v1/api/auth/password/reset:
+ * /v1/api/auth/password/verify-otp:
  *   post:
- *     summary: Set a new password using the emailed reset code
+ *     summary: "Forgot password step 2: check the emailed code, get a one-time resetToken (valid 10 minutes)"
  *     tags:
  *       - Auth
  *     requestBody:
@@ -258,7 +260,7 @@ export default router;
  *         application/json:
  *           schema:
  *             type: object
- *             required: [email, otp, password]
+ *             required: [email, otp]
  *             properties:
  *               email:
  *                 type: string
@@ -268,10 +270,61 @@ export default router;
  *                 type: string
  *                 description: Code from POST /v1/api/auth/password/forgot
  *                 example: "482913"
+ *     responses:
+ *       200:
+ *         description: Code is correct
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success: { type: boolean, example: true }
+ *                 message: { type: string, example: "Code verified" }
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     resetToken: { type: string }
+ *       400:
+ *         description: Wrong or expired code (5 wrong tries voids it)
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/ApiError'
+ */
+
+/**
+ * @openapi
+ * /v1/api/auth/password/reset:
+ *   post:
+ *     summary: "Forgot password step 3: set the new password with the resetToken"
+ *     description: Older clients may send email + otp instead of resetToken.
+ *     tags:
+ *       - Auth
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [password]
+ *             properties:
+ *               resetToken:
+ *                 type: string
+ *                 description: From POST /v1/api/auth/password/verify-otp (single use)
  *               password:
  *                 type: string
  *                 minLength: 6
  *                 example: "newsecurepassword"
+ *               confirmPassword:
+ *                 type: string
+ *                 description: Optional; must equal password when sent
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 description: Legacy, with otp
+ *               otp:
+ *                 type: string
+ *                 description: Legacy, with email
  *     responses:
  *       200:
  *         description: Password reset
@@ -280,7 +333,7 @@ export default router;
  *             schema:
  *               $ref: '#/components/schemas/SuccessMessage'
  *       400:
- *         description: Missing fields, short password, or wrong/expired code
+ *         description: Short or mismatched password, or expired/used token
  *         content:
  *           application/json:
  *             schema:
