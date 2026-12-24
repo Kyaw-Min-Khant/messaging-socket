@@ -32,6 +32,19 @@ async function getCachedUser(userId: string) {
   return null;
 }
 
+/** Use after `auth`. Reads the role from the DB-backed user, not the token,
+ * so demotion applies within USER_CACHE_TTL. */
+export const requireAdmin = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  if (req.user?.role !== "admin") {
+    return res.status(403).json({ success: false, error: "Admin only." });
+  }
+  return next();
+};
+
 export async function invalidateUserCache(userId: string) {
   try {
     await redisClient.del(`user:${userId}`);
@@ -65,6 +78,12 @@ export const auth = async (req: Request, res: Response, next: NextFunction) => {
         success: false,
         error: "User not found.",
       });
+    }
+
+    if (user.banned) {
+      return res
+        .status(403)
+        .json({ success: false, error: "Account is banned." });
     }
 
     req.user = user;

@@ -16,6 +16,7 @@ type Config struct {
 	IdentityServiceURL  string
 	ExpenseURL          string
 	MessagingServiceURL string
+	MusicServiceURL     string
 	InternalSecret      string
 	// TrustProxyHops is how many reverse proxies sit in front of the gateway
 	// (Render's edge = 1). Equivalent to Express's `trust proxy` hop count.
@@ -33,6 +34,7 @@ func Load() *Config {
 		IdentityServiceURL:  withScheme(os.Getenv("IDENTITY_SERVICE_URL"), "http://localhost:1500"),
 		ExpenseURL:          withScheme(os.Getenv("EXPENSE_SERVICE_URL"), "http://localhost:4004"),
 		MessagingServiceURL: withScheme(os.Getenv("MESSAGING_SERVICE_URL"), "http://localhost:1600"),
+		MusicServiceURL:     withScheme(os.Getenv("MUSIC_SERVICE_URL"), "http://localhost:1700"),
 		InternalSecret:      os.Getenv("INTERNAL_SECRET"),
 		TrustProxyHops:      atoiOr(os.Getenv("TRUST_PROXY_HOPS"), 1),
 	}

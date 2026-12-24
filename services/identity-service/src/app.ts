@@ -6,6 +6,7 @@ import morgan from "morgan";
 import compression from "compression";
 import cookieParser from "cookie-parser";
 import routes from "./routes";
+import { blockedUsers } from "./controllers/admin_controller";
 import { get404HTML, getWelcomeHTML } from "./utils/htmlTemplates";
 import swaggerUi from "swagger-ui-express";
 import swaggerJsdoc from "swagger-jsdoc";
@@ -135,6 +136,14 @@ if (internalSecret) {
 
 // Routes
 app.use("/v1/api", routes);
+
+// Gateway-only: polled for the ban/delete blocklist. Outside /v1/api, so the
+// gateway never routes public traffic here.
+app.get(
+  "/internal/blocked-users",
+  ...(internalSecret ? [createInternalOnly(internalSecret)] : []),
+  blockedUsers,
+);
 
 // Root endpoint
 app.get("/", (req, res) => {

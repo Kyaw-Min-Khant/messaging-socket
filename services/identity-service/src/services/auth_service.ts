@@ -1,6 +1,10 @@
 import User from "../models/User";
 import { LoginRequest, RegisterRequest } from "../types";
-import { UnauthorizedError, ValidationError } from "./custom_error_service";
+import {
+  CustomError,
+  UnauthorizedError,
+  ValidationError,
+} from "./custom_error_service";
 const ProfleImages = [
   "https://img.freepik.com/premium-vector/female-face-icon-flat-vector-design-woman-girl-profile-design-template-identity-concept_581136-214.jpg",
   "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRH87TKQrWcl19xly2VNs0CjBzy8eaKNM-ZpA&s",
@@ -61,6 +65,7 @@ class AuthService {
     if (!isPasswordValid) {
       throw new UnauthorizedError("Password is incorrect !");
     }
+    if (user.banned) throw new CustomError("Account is banned", 403);
     const randomImage = ProfleImages[Math.round(Math.random() * 5)];
 
     if (!user.avatar) user.avatar = randomImage;
@@ -73,6 +78,7 @@ class AuthService {
         username: user.username,
         email: user.email,
         avatar: user.avatar,
+        role: user.role,
         createdAt: user.createdAt,
         updatedAt: user.updatedAt,
       },

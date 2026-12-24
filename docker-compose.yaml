@@ -68,6 +68,23 @@ services:
       - backend
     restart: unless-stopped
 
+  # ── Music service (Go) — track library; audio streams from Supabase Storage (internal only)
+  music-service:
+    build:
+      context: .
+      dockerfile: services/music-service/Dockerfile
+    env_file: services/music-service/.env
+    environment:
+      PORT: 1700
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/expenses
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-local-dev-internal-secret}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - backend
+    restart: unless-stopped
+
   # ── Gateway — the only publicly exposed service ────────────────────────────
   gateway:
     build:
@@ -80,6 +97,7 @@ services:
       IDENTITY_SERVICE_URL: http://identity-service:1500
       MESSAGING_SERVICE_URL: http://messaging-service:1600
       EXPENSE_SERVICE_URL: http://expense-service:4004
+      MUSIC_SERVICE_URL: http://music-service:1700
       INTERNAL_SECRET: ${INTERNAL_SECRET:-local-dev-internal-secret}
     ports:
       - "80:4000"   # server port 80 → gateway port 4000
@@ -87,6 +105,7 @@ services:
       - identity-service
       - messaging-service
       - expense-service
+      - music-service
     networks:
       - backend
     restart: unless-stopped

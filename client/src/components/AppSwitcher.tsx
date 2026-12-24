@@ -3,9 +3,10 @@ import { NavLink } from "react-router-dom";
 const APPS = [
   { to: "/chats", label: "Chats" },
   { to: "/expenses", label: "Expenses" },
+  { to: "/music", label: "Music" },
 ];
 
-/** Segmented control for jumping between the Chats and Expenses apps. */
+/** Segmented control for jumping between the Chats, Expenses and Music apps. */
 export function AppSwitcher() {
   return (
     <nav className="flex p-0.5 bg-gray-800 rounded-full" aria-label="Switch app">

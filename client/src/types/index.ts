@@ -3,6 +3,7 @@ export interface AuthUser {
   username: string;
   email: string;
   avatar?: string;
+  role?: "user" | "admin";
   createdAt?: string;
 }
 

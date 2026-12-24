@@ -8,7 +8,7 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "concurrently -n identity,messaging,gateway,expense -c magenta,yellow,blue,cyan \"npm:dev -w services/identity-service\" \"cd services/messaging-service && go run ./cmd/server\" \"cd services/gateway && go run ./cmd/server\" \"npm:dev -w services/expense-service\"",
+    "dev": "concurrently -n identity,messaging,gateway,expense,music -c magenta,yellow,blue,cyan,green \"npm:dev -w services/identity-service\" \"cd services/messaging-service && go run ./cmd/server\" \"cd services/gateway && go run ./cmd/server\" \"npm:dev -w services/expense-service\" \"cd services/music-service && go run ./cmd/server\"",
     "build": "npm run build --workspaces --if-present"
   },
   "keywords": [
