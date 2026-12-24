@@ -8,6 +8,8 @@ export interface IUser extends Document {
   password: string;
   avatar?: string;
   fcmtoken: string;
+  role: "user" | "admin";
+  banned: boolean;
   createdAt: Date;
   updatedAt: Date;
   comparePassword(candidatePassword: string): Promise<boolean>;
@@ -47,6 +49,19 @@ const userSchema = new Schema<IUser>(
     fcmtoken: {
       type: String,
       default: null,
+    },
+    // Set the first admin by hand: db.users.updateOne({email}, {$set:{role:"admin"}})
+    role: {
+      type: String,
+      enum: ["user", "admin"],
+      default: "user",
+    },
+    // Enforced by identity-service (login + auth middleware) and, for every
+    // other service, by the gateway's blocklist.
+    banned: {
+      type: Boolean,
+      default: false,
+      index: true,
     },
   },
   {
@@ -90,6 +105,7 @@ userSchema.methods.generateAuthToken = function (): string {
       userId: this._id,
       email: this.email,
       username: this.username,
+      role: this.role ?? "user",
     },
     secret,
     options,

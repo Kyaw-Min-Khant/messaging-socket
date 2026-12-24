@@ -35,13 +35,15 @@ func (r *recorder) count() int {
 }
 
 func TestRouting(t *testing.T) {
-	identityService, expense, socket := newRecorder(), newRecorder(), newRecorder()
+	identityService, expense, socket, music := newRecorder(), newRecorder(), newRecorder(), newRecorder()
+	defer music.srv.Close()
 	defer identityService.srv.Close()
 	defer expense.srv.Close()
 	defer socket.srv.Close()
 
 	h, err := newHandler(&config.Config{
 		IdentityServiceURL: identityService.srv.URL, ExpenseURL: expense.srv.URL, MessagingServiceURL: socket.srv.URL,
+		MusicServiceURL: music.srv.URL,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -64,6 +66,8 @@ func TestRouting(t *testing.T) {
 		{"/v1/api/auth/login", identityService},
 		{"/socket.io/?EIO=4&transport=polling", socket},
 		{"/v1/api/conversations/64f1a2b3c4d5e6f7a8b9c0d1/messages", socket},
+		{"/v1/api/music/tracks", music},
+		{"/v1/api/music/tracks/1/stream", music},
 	}
 	for _, c := range cases {
 		before := c.want.count()

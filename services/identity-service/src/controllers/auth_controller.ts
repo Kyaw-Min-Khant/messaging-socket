@@ -279,6 +279,7 @@ export const getUser = async (
           username: user.username,
           email: user.email,
           avatar: user.avatar,
+          role: user.role ?? "user",
           createdAt: user.createdAt,
           updatedAt: user.updatedAt,
         },

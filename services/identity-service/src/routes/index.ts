@@ -1,6 +1,7 @@
 import { Router } from "express";
 import authRoutes from "./auth";
 import user_routes from "./user_route";
+import admin_routes from "./admin_route";
 const router = Router();
 
 // NOTE: /v1/api/health is registered directly on the app (src/app.ts), ahead
@@ -10,6 +11,7 @@ const router = Router();
 // API routes
 router.use("/auth", authRoutes);
 router.use("/users", user_routes);
+router.use("/admin", admin_routes);
 // Message history (/v1/api/conversations) is served by messaging-service, which owns
 // the conversations and messages collections.
 

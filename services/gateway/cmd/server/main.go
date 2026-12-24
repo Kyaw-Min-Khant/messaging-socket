@@ -97,6 +97,14 @@ func newHandler(cfg *config.Config) (http.Handler, error) {
 		return nil, err
 	}
 
+	// Metadata + signed URLs only; audio bytes go client ↔ Supabase Storage directly.
+	music, err := proxy.New(cfg.MusicServiceURL, proxy.Options{
+		Name: "Music service", Timeout: 30 * time.Second, InternalSecret: cfg.InternalSecret,
+	})
+	if err != nil {
+		return nil, err
+	}
+
 	general := mw.NewRateLimiter(100, time.Minute,
 		"Too many requests from this IP, please try again later.", cfg.TrustProxyHops)
 	auth := mw.NewRateLimiter(50, 30*time.Minute,
@@ -111,6 +119,7 @@ func newHandler(cfg *config.Config) (http.Handler, error) {
 		{Name: "identity-service", URL: cfg.IdentityServiceURL + "/v1/api/health"},
 		{Name: "expense-service", URL: cfg.ExpenseURL + "/v1/api/health"},
 		{Name: "messaging-service", URL: cfg.MessagingServiceURL + "/health"},
+		{Name: "music-service", URL: cfg.MusicServiceURL + "/health"},
 	}))
 
 	mux.Handle("/socket.io", socket)
@@ -122,6 +131,8 @@ func newHandler(cfg *config.Config) (http.Handler, error) {
 
 	// messaging-service owns conversations and messages.
 	mux.Handle("/v1/api/conversations/", general.Middleware(history))
+
+	mux.Handle("/v1/api/music/", general.Middleware(music))
 
 	// Auth requests count against both limiters, as in the Node gateway.
 	authLimited := general.Middleware(auth.Middleware(identityService))
@@ -140,7 +151,12 @@ func newHandler(cfg *config.Config) (http.Handler, error) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"success": false, "error": "Not found"})
 	})
 
-	var h http.Handler = mux
+	// Banned/deleted users are refused here for every backend. Inside CORS so
+	// the browser can read the 403.
+	blocklist := mw.NewBlocklist(cfg.IdentityServiceURL, cfg.InternalSecret)
+	go blocklist.Run(context.Background(), 30*time.Second)
+
+	var h http.Handler = blocklist.Middleware(mux)
 	h = gzipExceptSocket(h)
 	h = mw.CORS(cfg.AllowedOrigins)(h)
 	h = mw.SecurityHeaders(h)

@@ -9,6 +9,8 @@ export interface IUser {
   password: string;
   fcmToken?: string;
   avatar?: string;
+  role?: "user" | "admin";
+  banned?: boolean;
   createdAt: Date;
   updatedAt: Date;
   comparePassword(candidatePassword: string): Promise<boolean>;
@@ -40,6 +42,7 @@ export interface JwtPayload {
   userId: string;
   email: string;
   username: string;
+  role?: "user" | "admin";
 }
 
 // File upload types

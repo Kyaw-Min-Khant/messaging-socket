@@ -17,7 +17,22 @@ const SERVICES = [
     description: "Track spending, budgets and income",
     gradient: "from-emerald-600 to-teal-700",
   },
+  {
+    to: "/music",
+    icon: "🎵",
+    title: "Music",
+    description: "Listen to the curated library",
+    gradient: "from-rose-600 to-pink-700",
+  },
 ];
+
+const ADMIN_SERVICE = {
+  to: "/admin",
+  icon: "🛠️",
+  title: "Admin",
+  description: "Manage users and the music library",
+  gradient: "from-slate-600 to-gray-700",
+};
 
 export function ServicePicker() {
   const { user, clearAuth } = useAuth();
@@ -64,7 +79,7 @@ export function ServicePicker() {
         <p className="text-sm text-gray-500 mb-6">You can switch anytime from the top bar.</p>
 
         <div className="space-y-4">
-          {SERVICES.map((s) => (
+          {(user?.role === "admin" ? [...SERVICES, ADMIN_SERVICE] : SERVICES).map((s) => (
             <Link
               key={s.to}
               to={s.to}

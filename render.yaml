@@ -46,6 +46,9 @@ services:
           type: web
           name: messaging-service
           property: hostport
+      # music-service runs on Vercel: set to its https://….vercel.app URL.
+      - key: MUSIC_SERVICE_URL
+        sync: false
 
   # ── Chat service — auth, users, friends, chat history (gateway-only via secret)
   - type: web

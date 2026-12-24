@@ -289,8 +289,7 @@ npm run prisma:seed           # default categories
 # client (not a workspace)
 cd client
 cp .env.example .env
-# VITE_API_PROXY_TARGET=http://localhost:4000
-# VITE_EXPENSE_API_PROXY_TARGET=http://localhost:4000
+# VITE_API_PROXY_TARGET=http://localhost:4000   (the default: the local gateway)
 npm install
 npm run dev                   # :3000
 ```
@@ -326,7 +325,7 @@ Shared across services:
 
 identity-service and messaging-service also need `MONGODB_URI` (or `DEV_MONGODB_URI`), Redis (`REDIS_URL` / `DEV_REDIS_*`), and Firebase Admin keys in non-dev. Expense-service needs `DATABASE_URL`. Gateway needs `IDENTITY_SERVICE_URL`, `EXPENSE_SERVICE_URL` and `MESSAGING_SERVICE_URL`; `TRUST_PROXY_HOPS` (default `1`, Render's edge) sets how many proxies' `X-Forwarded-For` entries to trust for rate limiting.
 
-Client: `VITE_API_PROXY_TARGET` / `VITE_EXPENSE_API_PROXY_TARGET` (local) or `VITE_API_URL` (production gateway). Firebase web keys for push.
+Client: `VITE_API_PROXY_TARGET` (local dev proxy → gateway) or `VITE_API_URL` (production gateway). Firebase web keys for push.
 
 ---
 
