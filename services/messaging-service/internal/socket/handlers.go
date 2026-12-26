@@ -34,13 +34,27 @@ func Register(io *sio.Server, st *store.Store, pr *presence.Presence, pu push.Se
 	})
 }
 
-// authenticate validates the JWT before the connection is accepted.
+// authenticate validates the JWT, and that the account isn't banned or deleted,
+// before the connection is accepted. The gateway's blocklist can't do the
+// latter: mobile clients send the token inside the Socket.IO payload.
 func (h *Handlers) authenticate(s *sio.Socket, next func(*sio.ExtendedError)) {
 	hs := s.Handshake()
 	token := auth.ExtractToken(hs.Headers.Header().Get("Cookie"), hs.Auth)
 	claims, err := auth.Verify(token, h.jwtSecret)
 	if err != nil {
 		next(sio.NewExtendedError(err.Error(), nil))
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
+	defer cancel()
+	blocked, err := h.store.Blocked(ctx, claims.UserID)
+	if err != nil {
+		// Let them in, like the gateway's blocklist: clients don't retry a
+		// rejected handshake, and sending checks again.
+		log.Printf("⚠️ ban check on connect: %v", err)
+	}
+	if blocked {
+		next(sio.NewExtendedError(auth.ErrBanned.Error(), nil))
 		return
 	}
 	s.SetData(claims)
@@ -112,14 +126,16 @@ func (h *Handlers) onConnection(s *sio.Socket) {
 		senderID, _ := data["senderId"].(string)
 		ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 		defer cancel()
-		if err := h.store.MarkSeen(ctx, messageID); err != nil {
+		author, err := h.store.MarkSeen(ctx, messageID, userID)
+		if err != nil {
 			log.Printf("❌ markAsRead error: %v", err)
 			return
 		}
 		if senderID == "" {
 			return
 		}
-		h.io.To(sio.Room(senderID)).Emit("messageRead", map[string]any{
+		// The stored author, not the client's senderId, gets the receipt.
+		h.io.To(sio.Room(author)).Emit("messageRead", map[string]any{
 			"messageId": messageID,
 			"readBy":    userID,
 			"readAt":    presence.ISOTime(time.Now()),
@@ -173,6 +189,27 @@ func (h *Handlers) sendDirectMessage(s *sio.Socket, userID, username string, dat
 
 	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	defer cancel()
+
+	// Checked per message so a ban also ends connections that are already open.
+	blocked, err := h.store.Blocked(ctx, userID)
+	if err != nil {
+		fail(err)
+		return
+	}
+	if blocked {
+		s.Emit("error", map[string]any{"message": auth.ErrBanned.Error()})
+		s.Disconnect(true)
+		return
+	}
+	friends, err := h.store.AreFriends(ctx, userID, recipientID)
+	if err != nil {
+		fail(err)
+		return
+	}
+	if !friends {
+		s.Emit("error", map[string]any{"message": "You can only message friends"})
+		return
+	}
 
 	conversationID, err := h.store.FindOrCreateConversation(ctx, userID, recipientID)
 	if err != nil {

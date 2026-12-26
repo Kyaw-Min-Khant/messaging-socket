@@ -32,6 +32,7 @@ A rejected handshake arrives as `connect_error`:
 |---|---|
 | `Authentication required` | No token in the cookie or `auth.token` |
 | `Invalid token` | Bad signature, expired, wrong algorithm, or no `userId` |
+| `Account is banned.` | The user is banned or was deleted |
 
 ```javascript
 socket.on('connect_error', (err) => console.error(err.message));
@@ -43,7 +44,6 @@ A connection made straight to messaging-service (`:1600`), without the gateway, 
 
 - The socket joins a room named after the user's `userId`. Every tab and device of a user sits in that room, so events sent to the user reach all of them.
 - Redis: `HSET connectedUsers <socketId> <entry JSON>`.
-- MongoDB: the user's `isOnline` is set to `true` and `lastSeen` to now.
 
 No event is broadcast on connect. `userOnline` is only sent when the client emits `authenticate` (see below).
 
@@ -63,15 +63,16 @@ socket.emit('sendDirectMessage', {
 
 Server behaviour:
 
-1. Finds the conversation between sender and recipient, or creates it.
-2. Inserts the message with status `sent`.
-3. If the recipient has any connected socket, emits `newDirectMessage` to them (status `delivered`) and updates the stored status to `delivered`.
-4. Emits `messageSent` back to the sender.
-5. If the recipient is offline and has an FCM token, sends a push notification.
+1. Checks that the sender isn't banned (if so, sends `error` and disconnects) and that the two users are accepted friends.
+2. Finds the conversation between sender and recipient, or creates it.
+3. Inserts the message with status `sent`.
+4. If the recipient has any connected socket, emits `newDirectMessage` to them (status `delivered`) and updates the stored status to `delivered`.
+5. Emits `messageSent` back to the sender.
+6. If the recipient is offline and has an FCM token, sends a push notification.
 
 Only `text` works over the socket. `image`, `audio` and `file` require a `fileUrl`, which this event cannot carry, so they fail validation with `error`.
 
-Errors (emitted as `error`): `Invalid recipient` when `recipientId` is missing or empty, and `Failed to send message` for validation or database failures.
+Errors (emitted as `error`): `Invalid recipient` when `recipientId` is missing or empty, `You can only message friends`, `Account is banned.`, and `Failed to send message` for validation or database failures.
 
 ### `typing`
 
@@ -85,7 +86,7 @@ The recipient receives `userTyping`. A missing `recipientId` returns `error` `In
 
 ### `markAsRead`
 
-Marks a message as seen.
+Marks a message, and everything its author sent before it in the conversation, as seen. Only the recipient can do this; anyone else is ignored.
 
 ```javascript
 socket.emit('markAsRead', { messageId: '6660aa…', senderId: '665f1c…' });
@@ -186,7 +187,7 @@ Reply to `getPresence`. `isOnline` means the user has a socket open now. `lastSe
 ### `error`
 
 ```javascript
-{ message: string }   // "Invalid recipient" | "Failed to send message"
+{ message: string }   // "Invalid recipient" | "You can only message friends" | "Account is banned." | "Failed to send message"
 ```
 
 ## Message status

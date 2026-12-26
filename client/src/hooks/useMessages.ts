@@ -3,6 +3,16 @@ import type { Socket } from "socket.io-client";
 import type { Message } from "../types";
 import { getMessages } from "../api/messages";
 
+/** Marks the message, and everything its author sent before it, as seen. */
+function seenUpTo(messages: Message[], messageId: string): Message[] {
+  const last = messages.findIndex((m) => m._id === messageId);
+  return messages.map((m, i) =>
+    i <= last && m.senderId === messages[last].senderId
+      ? { ...m, status: "seen" as const }
+      : m,
+  );
+}
+
 export function useMessages(
   friendId: string | null,
   socket: Socket | null,
@@ -34,9 +44,6 @@ export function useMessages(
         (msg.senderId === currentUserId && msg.recipientId === friendId);
       if (!involves) return;
       setMessages((prev) => [...prev, msg]);
-      if (msg.senderId === friendId) {
-        socket.emit("markAsRead", { messageId: msg._id, senderId: friendId });
-      }
     };
 
     const onMessageSent = (msg: Message) => {
@@ -56,11 +63,7 @@ export function useMessages(
     };
 
     const onMessageRead = (data: { messageId: string }) => {
-      setMessages((prev) =>
-        prev.map((m) =>
-          m._id === data.messageId ? { ...m, status: "seen" as const } : m,
-        ),
-      );
+      setMessages((prev) => seenUpTo(prev, data.messageId));
     };
 
     socket.on("newDirectMessage", onNewMessage);
@@ -75,6 +78,16 @@ export function useMessages(
       socket.off("messageRead", onMessageRead);
     };
   }, [socket, friendId, currentUserId]);
+
+  // Opening a conversation reads it: mark the friend's newest message, whether
+  // it came from history or just arrived. The server marks earlier ones too.
+  useEffect(() => {
+    if (!socket || !friendId) return;
+    const newest = messages.filter((m) => m.senderId === friendId).pop();
+    if (!newest || newest.status === "seen") return;
+    socket.emit("markAsRead", { messageId: newest._id, senderId: friendId });
+    setMessages((prev) => seenUpTo(prev, newest._id));
+  }, [socket, friendId, messages]);
 
   const sendMessage = useCallback(
     (content: string) => {

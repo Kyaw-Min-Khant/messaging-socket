@@ -65,6 +65,7 @@ func TestRouting(t *testing.T) {
 		{"/v1/api/users/friends", identityService},
 		{"/v1/api/auth/login", identityService},
 		{"/socket.io/?EIO=4&transport=polling", socket},
+		{"/v1/api/conversations", socket},
 		{"/v1/api/conversations/64f1a2b3c4d5e6f7a8b9c0d1/messages", socket},
 		{"/v1/api/music/tracks", music},
 		{"/v1/api/music/tracks/1/stream", music},

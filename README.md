@@ -40,7 +40,7 @@ Gateway  (:4000)                         ← only public origin
 
 | Data | Owner | Others |
 |------|-------|--------|
-| `users`, `friends` (Mongo), `user:{id}` cache, OTP keys (Redis) | identity-service | messaging-service reads `users.fcmtoken` only |
+| `users`, `friends` (Mongo), `user:{id}` cache, OTP keys (Redis) | identity-service | messaging-service reads `users.fcmtoken`, `users.banned` and accepted `friends` |
 | `conversations`, `messages` (Mongo), `connectedUsers` + `lastSeen` (Redis) | messaging-service | none |
 | expense tables (Postgres) | expense-service | none |
 
@@ -156,7 +156,7 @@ services/
     internal/health/          /health (liveness), /health/ready (probes upstreams)
   messaging-service/          Messaging in Go: Socket.IO + message-history REST
     cmd/server/main.go        connects Mongo/Redis/FCM, internal-secret check, /health, routes, shutdown
-    internal/history/         GET /v1/api/conversations/{friendId}/messages
+    internal/history/         GET /v1/api/conversations and /{friendId}/messages
     internal/config/          env vars (same names as identity-service)
     internal/auth/            JWT from `token` cookie or handshake.auth.token
     internal/socket/          event handlers (see docs/socket-api.md)
@@ -240,6 +240,7 @@ Creating or updating an expense may include `budgetWarnings` when a touched budg
 | POST | `/v1/api/users/addfriend` | ✓ | Send request |
 | PUT | `/v1/api/users/confirm_request` | ✓ | Accept |
 | PUT | `/v1/api/users/avatar` | ✓ | Avatar |
+| GET | `/v1/api/conversations` | ✓ | Conversation list with last message and unread count (served by messaging-service) |
 | GET | `/v1/api/conversations/:friend_id/messages` | ✓ | History, 20 per `?page=` (served by messaging-service) |
 | GET | `/v1/api/health` | — | identity-service: Mongo + Redis |
 | GET | `/health` | — | Gateway liveness |
