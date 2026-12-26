@@ -41,6 +41,7 @@ type Store interface {
 	List(ctx context.Context, q string, limit, offset int) ([]Track, error)
 	Get(ctx context.Context, id string) (Track, error)
 	Create(ctx context.Context, t Track) (Track, error)
+	Update(ctx context.Context, t Track) (Track, error)
 	Delete(ctx context.Context, id string) (Track, error)
 }
 
@@ -62,6 +63,7 @@ func (a *API) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/api/music/tracks/{id}/stream", a.user(a.stream))
 	mux.HandleFunc("POST /v1/api/music/tracks/upload-url", a.admin(a.uploadURL))
 	mux.HandleFunc("POST /v1/api/music/tracks", a.admin(a.create))
+	mux.HandleFunc("PATCH /v1/api/music/tracks/{id}", a.admin(a.update))
 	mux.HandleFunc("DELETE /v1/api/music/tracks/{id}", a.admin(a.delete))
 }
 
@@ -154,43 +156,103 @@ func (a *API) uploadURL(w http.ResponseWriter, r *http.Request) {
 	ok(w, http.StatusOK, map[string]any{"url": url, "key": key, "expiresAt": time.Now().Add(uploadTTL)})
 }
 
-func (a *API) create(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Title       string `json:"title"`
-		Artist      string `json:"artist"`
-		Album       string `json:"album"`
-		DurationSec int    `json:"durationSec"`
-		ObjectKey   string `json:"objectKey"`
-		CoverKey    string `json:"coverKey"`
-	}
-	if json.NewDecoder(r.Body).Decode(&body) != nil {
+// trackBody is the create/update payload. On update, an empty objectKey or
+// coverKey means "keep the current file".
+type trackBody struct {
+	Title       string `json:"title"`
+	Artist      string `json:"artist"`
+	Album       string `json:"album"`
+	DurationSec int    `json:"durationSec"`
+	ObjectKey   string `json:"objectKey"`
+	CoverKey    string `json:"coverKey"`
+	RemoveCover bool   `json:"removeCover"` // update only
+}
+
+// readBody decodes and validates; on failure it has already written the 400.
+func readBody(w http.ResponseWriter, r *http.Request, needObject bool) (trackBody, bool) {
+	var b trackBody
+	if json.NewDecoder(r.Body).Decode(&b) != nil {
 		fail(w, http.StatusBadRequest, "Invalid JSON.")
-		return
+		return b, false
 	}
-	body.Title = strings.TrimSpace(body.Title)
+	b.Title, b.Artist, b.Album = strings.TrimSpace(b.Title), strings.TrimSpace(b.Artist), strings.TrimSpace(b.Album)
+	msg := ""
 	switch {
-	case body.Title == "" || len(body.Title) > 200 || len(body.Artist) > 200 || len(body.Album) > 200:
-		fail(w, http.StatusBadRequest, "title is required; title/artist/album max 200 chars.")
-		return
-	case !strings.HasPrefix(body.ObjectKey, "tracks/"):
-		fail(w, http.StatusBadRequest, "objectKey must come from upload-url.")
-		return
-	case body.CoverKey != "" && !strings.HasPrefix(body.CoverKey, "covers/"):
-		fail(w, http.StatusBadRequest, "coverKey must come from upload-url.")
-		return
-	case body.DurationSec < 0:
-		fail(w, http.StatusBadRequest, "durationSec must be >= 0.")
+	case b.Title == "" || len(b.Title) > 200 || len(b.Artist) > 200 || len(b.Album) > 200:
+		msg = "title is required; title/artist/album max 200 chars."
+	case (needObject || b.ObjectKey != "") && !strings.HasPrefix(b.ObjectKey, "tracks/"):
+		msg = "objectKey must come from upload-url."
+	case b.CoverKey != "" && !strings.HasPrefix(b.CoverKey, "covers/"):
+		msg = "coverKey must come from upload-url."
+	case b.DurationSec < 0:
+		msg = "durationSec must be >= 0."
+	}
+	if msg != "" {
+		fail(w, http.StatusBadRequest, msg)
+		return b, false
+	}
+	return b, true
+}
+
+func (a *API) create(w http.ResponseWriter, r *http.Request) {
+	b, valid := readBody(w, r, true)
+	if !valid {
 		return
 	}
 	t, err := a.Store.Create(r.Context(), Track{
-		Title: body.Title, Artist: strings.TrimSpace(body.Artist), Album: strings.TrimSpace(body.Album),
-		DurationSec: body.DurationSec, ObjectKey: body.ObjectKey, CoverKey: body.CoverKey,
+		Title: b.Title, Artist: b.Artist, Album: b.Album,
+		DurationSec: b.DurationSec, ObjectKey: b.ObjectKey, CoverKey: b.CoverKey,
 	})
 	if err != nil {
 		internal(w, "create", err)
 		return
 	}
 	ok(w, http.StatusCreated, t)
+}
+
+func (a *API) update(w http.ResponseWriter, r *http.Request) {
+	old, found := a.find(w, r)
+	if !found {
+		return
+	}
+	b, valid := readBody(w, r, false)
+	if !valid {
+		return
+	}
+	t := old
+	t.Title, t.Artist, t.Album = b.Title, b.Artist, b.Album
+	if b.ObjectKey != "" { // new audio: its duration comes with it
+		t.ObjectKey, t.DurationSec = b.ObjectKey, b.DurationSec
+	}
+	switch {
+	case b.CoverKey != "":
+		t.CoverKey = b.CoverKey
+	case b.RemoveCover:
+		t.CoverKey = ""
+	}
+	t, err := a.Store.Update(r.Context(), t)
+	if errors.Is(err, ErrNotFound) {
+		fail(w, http.StatusNotFound, "Track not found.")
+		return
+	}
+	if err != nil {
+		internal(w, "update", err)
+		return
+	}
+	// Drop files the row no longer points at; a leftover only costs storage.
+	var stale []string
+	if old.ObjectKey != t.ObjectKey {
+		stale = append(stale, old.ObjectKey)
+	}
+	if old.CoverKey != "" && old.CoverKey != t.CoverKey {
+		stale = append(stale, old.CoverKey)
+	}
+	if len(stale) > 0 {
+		if err := a.Storage.Delete(r.Context(), stale...); err != nil {
+			log.Printf("⚠️ storage delete %v: %v", stale, err)
+		}
+	}
+	ok(w, http.StatusOK, t)
 }
 
 func (a *API) delete(w http.ResponseWriter, r *http.Request) {

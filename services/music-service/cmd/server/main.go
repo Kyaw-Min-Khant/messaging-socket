@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"crypto/subtle"
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"log"
@@ -22,6 +23,16 @@ import (
 )
 
 const internalSecretHeader = "X-Internal-Secret"
+
+//go:embed openapi.json
+var openapiSpec []byte
+
+// Swagger UI from a CDN: no Go dependency for a docs page.
+const docsPage = `<!doctype html><html><head><meta charset="utf-8"><title>Music Service API</title>
+<link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css"></head>
+<body><div id="ui"></div><script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+<script>SwaggerUIBundle({url:"/api-docs.json",dom_id:"#ui",persistAuthorization:true,withCredentials:true})</script>
+</body></html>`
 
 func main() {
 	_ = godotenv.Load()
@@ -74,6 +85,16 @@ func main() {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
 		_ = json.NewEncoder(w).Encode(map[string]any{"success": status == http.StatusOK, "service": "music-service"})
+	})
+	// Docs are public, like expense-service's: reading the spec needs no secret,
+	// and Try it out still needs a JWT.
+	root.HandleFunc("GET /api-docs.json", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(openapiSpec)
+	})
+	root.HandleFunc("GET /api-docs", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(docsPage))
 	})
 	root.Handle("/", internalOnly(secret, mux))
 
