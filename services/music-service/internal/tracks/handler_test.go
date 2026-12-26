@@ -37,6 +37,13 @@ func (m *memStore) Create(_ context.Context, t Track) (Track, error) {
 	m.tracks[t.ID] = t
 	return t, nil
 }
+func (m *memStore) Update(_ context.Context, t Track) (Track, error) {
+	if _, ok := m.tracks[t.ID]; !ok {
+		return t, ErrNotFound
+	}
+	m.tracks[t.ID] = t
+	return t, nil
+}
 func (m *memStore) Delete(_ context.Context, id string) (Track, error) {
 	t, ok := m.tracks[id]
 	if !ok {
@@ -168,6 +175,34 @@ func TestTracksAPI(t *testing.T) {
 	if code, _ := do("GET", "/v1/api/music/tracks/22222222-2222-2222-2222-222222222222/stream", user, ""); code != 404 {
 		t.Errorf("missing: %d, want 404", code)
 	}
+	// Edit: metadata only keeps both files.
+	if code, _ := do("PATCH", "/v1/api/music/tracks/"+id, user, `{"title":"x"}`); code != 403 {
+		t.Errorf("non-admin patch: %d, want 403", code)
+	}
+	if code, _ := do("PATCH", "/v1/api/music/tracks/"+id, admin, `{"title":" "}`); code != 400 {
+		t.Errorf("blank title: %d, want 400", code)
+	}
+	code, res = do("PATCH", "/v1/api/music/tracks/"+id, admin, `{"title":"Song 2","artist":"B"}`)
+	if got := res["data"].(map[string]any); code != 200 || got["title"] != "Song 2" || got["artist"] != "B" {
+		t.Errorf("patch meta: %d %v", code, res)
+	}
+	if s := store.tracks[id]; s.ObjectKey != key || s.CoverKey != "covers/c1.jpg" || len(deleted) != 0 {
+		t.Errorf("meta edit touched files: %+v deleted=%v", s, deleted)
+	}
+	// Edit: replace audio, remove cover → both old files deleted.
+	if code, _ := do("PATCH", "/v1/api/music/tracks/"+id, admin, `{"title":"Song 2","objectKey":"../x"}`); code != 400 {
+		t.Errorf("foreign key on patch: %d, want 400", code)
+	}
+	code, _ = do("PATCH", "/v1/api/music/tracks/"+id, admin, `{"title":"Song 2","objectKey":"tracks/new.mp3","durationSec":99,"removeCover":true}`)
+	if s := store.tracks[id]; code != 200 || s.ObjectKey != "tracks/new.mp3" || s.DurationSec != 99 || s.CoverKey != "" {
+		t.Errorf("patch files: %d %+v", code, s)
+	}
+	if strings.Join(deleted, ",") != key+",covers/c1.jpg" {
+		t.Errorf("patch deleted %v", deleted)
+	}
+	deleted, key = nil, "tracks/new.mp3"
+	store.tracks[id] = Track{ID: id, Title: "Song 2", ObjectKey: key, CoverKey: "covers/c1.jpg"}
+
 	if code, _ := do("DELETE", "/v1/api/music/tracks/"+id, user, ""); code != 403 {
 		t.Errorf("non-admin delete: %d, want 403", code)
 	}

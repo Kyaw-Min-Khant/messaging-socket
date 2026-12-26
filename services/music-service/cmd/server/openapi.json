@@ -1,0 +1,239 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Music Service API",
+    "version": "1.0.0",
+    "description": "Admin-curated track library. Metadata lives in Postgres; audio lives in Supabase Storage. Clients never stream through this API: they get short-lived signed URLs and fetch from Supabase directly (HTTP Range works, so <audio> can seek).\n\nAuth: the same JWT as identity-service, sent as the `token` cookie or `Authorization: Bearer`. Admin routes need `role: \"admin\"` in the token; log out and back in after being promoted.\n\nUse the gateway server for Try it out. Calling the service directly returns 403 whenever INTERNAL_SECRET is set."
+  },
+  "servers": [
+    { "url": "http://localhost:4000", "description": "Local gateway (recommended; adds X-Internal-Secret)" },
+    { "url": "http://localhost:1700", "description": "Music service direct (only when INTERNAL_SECRET is unset)" }
+  ],
+  "security": [{ "bearerAuth": [] }, { "cookieAuth": [] }],
+  "tags": [
+    { "name": "Tracks", "description": "Any logged-in user" },
+    { "name": "Admin", "description": "role = admin only" }
+  ],
+  "paths": {
+    "/v1/api/music/tracks": {
+      "get": {
+        "tags": ["Tracks"],
+        "summary": "List tracks (newest first)",
+        "parameters": [
+          { "in": "query", "name": "q", "schema": { "type": "string" }, "description": "Case-insensitive search on title, artist and album" },
+          { "in": "query", "name": "limit", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 30 } },
+          { "in": "query", "name": "offset", "schema": { "type": "integer", "minimum": 0, "default": 0 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tracks. coverUrl is a signed URL valid for 15 minutes; it is missing when there is no cover or signing failed.",
+            "content": { "application/json": { "schema": { "allOf": [
+              { "$ref": "#/components/schemas/Ok" },
+              { "type": "object", "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Track" } } } }
+            ] } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "post": {
+        "tags": ["Admin"],
+        "summary": "Create a track from already-uploaded files",
+        "description": "Step 3 of upload: (1) POST /upload-url for the audio (and optionally the cover), (2) PUT each file to its signed URL, (3) call this with the returned keys.",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object",
+            "required": ["title", "objectKey"],
+            "properties": {
+              "title": { "type": "string", "maxLength": 200, "example": "Morning Rain" },
+              "artist": { "type": "string", "maxLength": 200, "example": "Lin Lin" },
+              "album": { "type": "string", "maxLength": 200, "example": "Seasons" },
+              "durationSec": { "type": "integer", "minimum": 0, "example": 215 },
+              "objectKey": { "type": "string", "pattern": "^tracks/", "example": "tracks/3f9c0a1b2c3d4e5f60718293a4b5c6d7.mp3" },
+              "coverKey": { "type": "string", "pattern": "^covers/", "example": "covers/0a1b2c3d4e5f60718293a4b5c6d7e8f9.jpg" }
+            }
+          } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": { "application/json": { "schema": { "allOf": [
+              { "$ref": "#/components/schemas/Ok" },
+              { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Track" } } }
+            ] } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/v1/api/music/tracks/{id}/stream": {
+      "get": {
+        "tags": ["Tracks"],
+        "summary": "Get a signed stream URL",
+        "description": "Put `url` in an <audio> src. It expires after 15 minutes; on a playback error, call this again.",
+        "parameters": [{ "$ref": "#/components/parameters/TrackId" }],
+        "responses": {
+          "200": {
+            "description": "Signed URL",
+            "content": { "application/json": { "schema": { "allOf": [
+              { "$ref": "#/components/schemas/Ok" },
+              { "type": "object", "properties": { "data": { "type": "object", "properties": {
+                "url": { "type": "string", "format": "uri" },
+                "expiresAt": { "type": "string", "format": "date-time" }
+              } } } }
+            ] } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/v1/api/music/tracks/upload-url": {
+      "post": {
+        "tags": ["Admin"],
+        "summary": "Get a signed upload URL",
+        "description": "Upload the file with `PUT <url>`, the raw file as the body and the same Content-Type header. Don't send cookies or the JWT to that URL. Supabase limits files to 50 MB on the free plan. The URL is valid for 2 hours.",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object",
+            "required": ["contentType"],
+            "properties": {
+              "contentType": { "type": "string", "enum": ["audio/mpeg", "audio/mp4", "audio/aac", "image/jpeg", "image/png", "image/webp"] }
+            }
+          } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Audio types get a tracks/ key; image types get a covers/ key.",
+            "content": { "application/json": { "schema": { "allOf": [
+              { "$ref": "#/components/schemas/Ok" },
+              { "type": "object", "properties": { "data": { "type": "object", "properties": {
+                "url": { "type": "string", "format": "uri" },
+                "key": { "type": "string", "example": "tracks/3f9c0a1b2c3d4e5f60718293a4b5c6d7.mp3" },
+                "expiresAt": { "type": "string", "format": "date-time" }
+              } } } }
+            ] } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/v1/api/music/tracks/{id}": {
+      "patch": {
+        "tags": ["Admin"],
+        "summary": "Edit a track",
+        "description": "Send title, artist and album every time (they replace the current values). To replace the audio, upload it through /upload-url first and send objectKey plus durationSec. To replace the cover, send coverKey; to remove it, send removeCover: true. Files the track no longer uses are deleted from storage.",
+        "parameters": [{ "$ref": "#/components/parameters/TrackId" }],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object",
+            "required": ["title"],
+            "properties": {
+              "title": { "type": "string", "maxLength": 200 },
+              "artist": { "type": "string", "maxLength": 200 },
+              "album": { "type": "string", "maxLength": 200 },
+              "objectKey": { "type": "string", "pattern": "^tracks/", "description": "Omit to keep the current audio" },
+              "durationSec": { "type": "integer", "minimum": 0, "description": "Used only together with objectKey" },
+              "coverKey": { "type": "string", "pattern": "^covers/", "description": "Omit to keep the current cover" },
+              "removeCover": { "type": "boolean", "default": false }
+            }
+          } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": { "application/json": { "schema": { "allOf": [
+              { "$ref": "#/components/schemas/Ok" },
+              { "type": "object", "properties": { "data": { "$ref": "#/components/schemas/Track" } } }
+            ] } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      },
+      "delete": {
+        "tags": ["Admin"],
+        "summary": "Delete a track and its files",
+        "parameters": [{ "$ref": "#/components/parameters/TrackId" }],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": { "application/json": { "schema": { "allOf": [
+              { "$ref": "#/components/schemas/Ok" },
+              { "type": "object", "properties": { "data": { "type": "object", "properties": { "id": { "type": "string", "format": "uuid" } } } } }
+            ] } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "500": { "$ref": "#/components/responses/ServerError" }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": ["Tracks"],
+        "summary": "Health check (pings Postgres)",
+        "security": [],
+        "servers": [{ "url": "http://localhost:1700" }],
+        "responses": {
+          "200": { "description": "Healthy", "content": { "application/json": { "example": { "success": true, "service": "music-service" } } } },
+          "503": { "description": "Postgres unreachable", "content": { "application/json": { "example": { "success": false, "service": "music-service" } } } }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" },
+      "cookieAuth": { "type": "apiKey", "in": "cookie", "name": "token" }
+    },
+    "parameters": {
+      "TrackId": { "in": "path", "name": "id", "required": true, "schema": { "type": "string", "format": "uuid" } }
+    },
+    "schemas": {
+      "Ok": { "type": "object", "properties": { "success": { "type": "boolean", "example": true } } },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "example": false },
+          "error": { "type": "string" }
+        }
+      },
+      "Track": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "title": { "type": "string" },
+          "artist": { "type": "string" },
+          "album": { "type": "string" },
+          "durationSec": { "type": "integer" },
+          "coverUrl": { "type": "string", "format": "uri" },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "responses": {
+      "BadRequest": { "description": "Invalid input", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "Unauthorized": { "description": "Missing or invalid token", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "Forbidden": { "description": "Not an admin (or missing X-Internal-Secret)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "success": false, "error": "Admin only." } } } },
+      "NotFound": { "description": "Track not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "ServerError": { "description": "Unexpected error", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+    }
+  }
+}

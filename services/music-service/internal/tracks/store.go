@@ -99,6 +99,17 @@ func (p *PG) Create(ctx context.Context, t Track) (Track, error) {
 		t.Title, t.Artist, t.Album, t.DurationSec, t.ObjectKey, t.CoverKey))
 }
 
+func (p *PG) Update(ctx context.Context, t Track) (Track, error) {
+	t, err := scan(p.pool.QueryRow(ctx, `UPDATE music.tracks SET
+		title = $2, artist = $3, album = $4, duration_sec = $5, object_key = $6, cover_key = $7
+		WHERE id = $1 RETURNING `+cols,
+		t.ID, t.Title, t.Artist, t.Album, t.DurationSec, t.ObjectKey, t.CoverKey))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return t, ErrNotFound
+	}
+	return t, err
+}
+
 func (p *PG) Delete(ctx context.Context, id string) (Track, error) {
 	t, err := scan(p.pool.QueryRow(ctx, `DELETE FROM music.tracks WHERE id = $1 RETURNING `+cols, id))
 	if errors.Is(err, pgx.ErrNoRows) {
