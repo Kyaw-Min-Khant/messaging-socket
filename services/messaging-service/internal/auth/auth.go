@@ -15,6 +15,8 @@ import (
 var (
 	ErrAuthRequired = errors.New("Authentication required")
 	ErrInvalidToken = errors.New("Invalid token")
+	// Same text as the gateway's blocklist and identity-service.
+	ErrBanned = errors.New("Account is banned.")
 )
 
 // Claims matches JwtPayload in identity-service's types/index.ts, signed in its

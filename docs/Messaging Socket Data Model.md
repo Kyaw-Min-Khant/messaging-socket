@@ -13,7 +13,7 @@ flowchart LR
   M --> MU[(MongoDB<br/>users, friends)]
   M --> R[(Redis<br/>auth cache, OTP)]
   S --> MM[(MongoDB<br/>conversations, messages)]
-  S -. "reads fcmtoken" .-> MU
+  S -. "reads fcmtoken, banned, friends" .-> MU
   S --> RP[(Redis<br/>connectedUsers, lastSeen)]
   E --> PG[(PostgreSQL<br/>expenses, budgets, income)]
   PG -. "user_id = User._id (JWT userId)" .-> MU
@@ -21,7 +21,7 @@ flowchart LR
 
 ## MongoDB
 
-Schemas: `users` and `friends` are Mongoose models in `services/identity-service/src/models/*.ts`. `conversations` and `messages` are Go structs in `services/messaging-service/internal/store`, which creates their indexes at startup. messaging-service reads one field from `users` (`fcmtoken`) and never writes it.
+Schemas: `users` and `friends` are Mongoose models in `services/identity-service/src/models/*.ts`. `conversations` and `messages` are Go structs in `services/messaging-service/internal/store`, which creates their indexes at startup. messaging-service reads `fcmtoken` and `banned` from `users`, and accepted pairs from `friends`. It never writes either.
 
 ```mermaid
 erDiagram

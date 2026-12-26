@@ -40,4 +40,4 @@ Solid boxes run your code. Pink pills are databases. Dashed boxes are third-part
 | expense-service | Node, Express, Prisma | Expenses, income, budgets, recurring rules, reports, slip scan | PostgreSQL |
 | Client | React, Vite, Tailwind | Chat and expense screens | None |
 
-Every collection has exactly one writer. The only cross-service access left is messaging-service reading a user's push token (`users.fcmtoken`), which it never writes.
+Every collection has exactly one writer. The only cross-service access left is messaging-service reading `users.fcmtoken`, `users.banned` and accepted `friends`, which it never writes.

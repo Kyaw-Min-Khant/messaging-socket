@@ -92,6 +92,8 @@ func main() {
 	mux := http.NewServeMux()
 	mux.Handle("/socket.io/", io.ServeHandler(opts))
 	mux.HandleFunc("GET /health", healthHandler(st, pr))
+	mux.Handle("GET /v1/api/conversations",
+		internalOnly(cfg.InternalSecret, history.ConversationsHandler(st, cfg.JWTSecret)))
 	mux.Handle("GET /v1/api/conversations/{friendID}/messages",
 		internalOnly(cfg.InternalSecret, history.Handler(st, cfg.JWTSecret)))
 

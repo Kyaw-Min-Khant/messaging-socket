@@ -178,6 +178,8 @@ export default router;
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/ApiError'
+ *       404:
+ *         description: No such request, or it was sent to someone else
  *       401:
  *         description: Unauthorized
  *         content:

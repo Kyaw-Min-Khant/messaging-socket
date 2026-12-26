@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import User from "../models/User";
-import { ValidationError } from "./custom_error_service";
+import { CustomError, ValidationError } from "./custom_error_service";
 import Firend from "../models/Friend";
 import Friend from "../models/Friend";
 
@@ -48,11 +48,13 @@ class UserService {
     return friendRequests;
   }
 
-  async confirmFriendRequest(id: mongoose.Types.ObjectId) {
-    await Firend.findByIdAndUpdate(id, {
-      $set: { status: "accepted" },
-    });
-    return;
+  /** Only the receiver can accept. Accepting twice is fine (double tap). */
+  async confirmFriendRequest(id: string, receiver_id: mongoose.Types.ObjectId) {
+    const request = await Friend.findOneAndUpdate(
+      { _id: id, receiver: receiver_id, status: { $ne: "blocked" } },
+      { $set: { status: "accepted" } },
+    );
+    if (!request) throw new CustomError("Friend request not found", 404);
   }
 
   async getFriendList(user_id: mongoose.Types.ObjectId) {

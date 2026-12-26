@@ -63,3 +63,28 @@ func TestHandler(t *testing.T) {
 		}
 	}
 }
+
+type fakeConversations struct{ user string }
+
+func (f *fakeConversations) ListConversations(_ context.Context, userID string) ([]store.Conversation, error) {
+	f.user = userID
+	return []store.Conversation{}, nil
+}
+
+func TestConversationsHandler(t *testing.T) {
+	tok, _ := jwt.NewWithClaims(jwt.SigningMethodHS256, auth.Claims{UserID: "650000000000000000000001"}).
+		SignedString([]byte(secret))
+	for header, want := range map[string]int{"": http.StatusUnauthorized, "Bearer " + tok: http.StatusOK} {
+		st := &fakeConversations{}
+		r := httptest.NewRequest("GET", "/v1/api/conversations", nil)
+		r.Header.Set("Authorization", header)
+		w := httptest.NewRecorder()
+		ConversationsHandler(st, secret)(w, r)
+		if w.Code != want {
+			t.Errorf("status %d, want %d (%s)", w.Code, want, w.Body)
+		}
+		if want == http.StatusOK && (st.user != "650000000000000000000001" || !strings.Contains(w.Body.String(), `"data":[]`)) {
+			t.Errorf("wrong user or body: %s %s", st.user, w.Body)
+		}
+	}
+}

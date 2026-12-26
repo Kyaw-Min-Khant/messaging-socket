@@ -21,10 +21,9 @@ import (
 // let one through. A forged token naming a banned user is blocked, and a
 // banned user who edits their own token fails the backend's signature check.
 //
-// ponytail: polled every 30 s, so a ban takes up to 30 s to apply, and an
-// already-open WebSocket stays open until it reconnects. Mobile sockets that
-// send the token in the Socket.IO auth payload (not a cookie or header) are
-// not seen here. Kicking live sockets is a messaging-service change.
+// ponytail: polled every 30 s, so a ban takes up to 30 s to apply here.
+// Sockets are covered by messaging-service, which checks on connect and on
+// every message sent.
 type Blocklist struct {
 	url, secret string
 	client      *http.Client

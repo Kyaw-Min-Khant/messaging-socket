@@ -130,6 +130,7 @@ func newHandler(cfg *config.Config) (http.Handler, error) {
 	mux.Handle("/v1/api/expenses/scan", general.Middleware(scanLimit.Middleware(scan)))
 
 	// messaging-service owns conversations and messages.
+	mux.Handle("/v1/api/conversations", general.Middleware(history))
 	mux.Handle("/v1/api/conversations/", general.Middleware(history))
 
 	mux.Handle("/v1/api/music/", general.Middleware(music))

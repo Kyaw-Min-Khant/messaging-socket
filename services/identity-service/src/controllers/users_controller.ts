@@ -1,7 +1,7 @@
 import { AuthRequest } from "./../types/index";
 import { NextFunction, Request, Response } from "express";
 import user_service from "../services/user_service";
-import { UnauthorizedError } from "../services/custom_error_service";
+import { UnauthorizedError, ValidationError } from "../services/custom_error_service";
 import { invalidateUserCache } from "../middleware/auth";
 import User from "../models/User";
 import fcm_service from "../services/fcm_service";
@@ -102,7 +102,11 @@ export const confirmFriRequestControoler = async (
     if (!req?.user?.id) {
       throw new UnauthorizedError("User not authenticated");
     }
-    await user_service.confirmFriendRequest(request_id);
+    // A string only: an object here would be read as a Mongo query operator.
+    if (typeof request_id !== "string") {
+      throw new ValidationError("request_id is required");
+    }
+    await user_service.confirmFriendRequest(request_id, req.user.id);
     res.status(201).json({
       success: true,
       message: "Friend Confirm Successful",
